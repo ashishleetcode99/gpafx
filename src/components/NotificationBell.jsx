@@ -1,0 +1,355 @@
+import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { 
+  Bell, 
+  CheckCheck, 
+  Video, 
+  Award, 
+  FileText, 
+  ShieldAlert, 
+  ExternalLink, 
+  Sparkles, 
+  X,
+  Volume2,
+  VolumeX,
+  Calendar,
+  Layers
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { 
+  fetchNotifications, 
+  markNotificationRead, 
+  markAllNotificationsRead 
+} from "@/api/apiClient";
+
+export default function NotificationBell() {
+  const { user } = useAuth();
+  const [isOpen, setIsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const dropdownRef = useRef(null);
+
+  const userId = user?.id || user?.email || "guest";
+  const userRole = user?.role || "student";
+
+  // Load notifications from API / Mock
+  const loadData = async () => {
+    try {
+      const res = await fetchNotifications({
+        role: userRole,
+        userId: userId,
+        category: activeCategory
+      });
+      if (res && res.data) {
+        setNotifications(res.data);
+        setUnreadCount(res.unreadCount || 0);
+      }
+    } catch (err) {
+      console.error("Failed to load notifications:", err);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+    // Poll every 30 seconds for real-time live alert experience
+    const interval = setInterval(loadData, 30000);
+    return () => clearInterval(interval);
+  }, [userRole, userId, activeCategory]);
+
+  // Click outside listener to auto-close dropdown
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isOpen]);
+
+  const handleMarkAsRead = async (id, e) => {
+    if (e) e.stopPropagation();
+    await markNotificationRead(id, userId);
+    setNotifications(prev =>
+      prev.map(n => n.id === id ? { ...n, readBy: [...(n.readBy || []), userId] } : n)
+    );
+    setUnreadCount(prev => Math.max(0, prev - 1));
+  };
+
+  const handleMarkAllRead = async () => {
+    setLoading(true);
+    await markAllNotificationsRead(userId, userRole);
+    setNotifications(prev =>
+      prev.map(n => ({ ...n, readBy: [...(n.readBy || []), userId] }))
+    );
+    setUnreadCount(0);
+    setLoading(false);
+  };
+
+  // Icon selector per category
+  const getCategoryIcon = (category, priority) => {
+    switch (category) {
+      case "classes":
+        return <Video size={16} className="text-blue-500" />;
+      case "exams":
+        return <Award size={16} className="text-amber-500" />;
+      case "materials":
+        return <FileText size={16} className="text-emerald-500" />;
+      case "system":
+        return <ShieldAlert size={16} className="text-purple-500" />;
+      default:
+        return <Sparkles size={16} className="text-red-500" />;
+    }
+  };
+
+  const getRelativeTime = (isoString) => {
+    try {
+      const now = new Date();
+      const past = new Date(isoString);
+      const diffMs = now - past;
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      const diffHours = Math.floor(diffMins / 60);
+      const diffDays = Math.floor(diffHours / 24);
+
+      if (diffMins < 1) return "Just now";
+      if (diffMins < 60) return `${diffMins}m ago`;
+      if (diffHours < 24) return `${diffHours}h ago`;
+      if (diffDays === 1) return "Yesterday";
+      return `${diffDays}d ago`;
+    } catch {
+      return "Recent";
+    }
+  };
+
+  return (
+    <div className="relative inline-block" ref={dropdownRef}>
+      {/* Bell Trigger Button */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="relative p-2.5 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-hidden focus:ring-2 focus:ring-red-500/20"
+        title="View Notifications & Announcements"
+        aria-label="Notifications"
+      >
+        <Bell size={20} className={unreadCount > 0 ? "animate-swing text-red-600 dark:text-red-400" : ""} />
+
+        {/* Dynamic Unread Badge */}
+        {unreadCount > 0 && (
+          <span className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-black text-white bg-red-600 rounded-full shadow-xs ring-2 ring-white dark:ring-slate-900 animate-pulse">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {/* Popover Dropdown (MNC-Grade Enterprise Architecture) */}
+      {isOpen && (
+        <div className="absolute right-0 sm:right-auto sm:-left-36 md:-left-56 mt-2.5 w-[92vw] sm:w-[420px] max-w-[440px] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
+          
+          {/* Header */}
+          <div className="px-5 py-4 bg-gradient-to-r from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-850 dark:to-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400">
+                <Bell size={16} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
+                    Notifications
+                  </h3>
+                  {unreadCount > 0 && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400">
+                      {unreadCount} new
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Classes, mock tests &amp; announcements
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllRead}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                  title="Mark all as read"
+                >
+                  <CheckCheck size={14} />
+                  <span className="hidden sm:inline">Mark all read</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSoundEnabled(!soundEnabled)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                title={soundEnabled ? "Mute notification tones" : "Unmute notification tones"}
+              >
+                {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="px-4 py-2.5 bg-slate-50/70 dark:bg-slate-950/40 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
+            {[
+              { id: "all", label: "All" },
+              { id: "classes", label: "Classes", icon: Video },
+              { id: "exams", label: "Exams", icon: Award },
+              { id: "materials", label: "Study Materials", icon: FileText },
+              { id: "announcements", label: "Notices", icon: Layers }
+            ].map((tab) => {
+              const active = activeCategory === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveCategory(tab.id)}
+                  className={`px-3 py-1 rounded-full font-bold text-[11px] transition-all whitespace-nowrap flex items-center gap-1 ${
+                    active
+                      ? "bg-[#072167] dark:bg-red-600 text-white shadow-2xs"
+                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
+                  }`}
+                >
+                  {tab.icon && <tab.icon size={11} />}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Notification Items List */}
+          <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
+            {notifications.length === 0 ? (
+              <div className="py-12 px-6 text-center space-y-2">
+                <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+                  <Bell size={20} />
+                </div>
+                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  No notifications in this tab
+                </h4>
+                <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                  New class schedules, uploaded study materials, and published exam papers will appear here in real time.
+                </p>
+              </div>
+            ) : (
+              notifications.map((item) => {
+                const isRead = item.readBy && item.readBy.includes(userId);
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => handleMarkAsRead(item.id)}
+                    className={`p-4 transition-colors flex gap-3.5 group cursor-pointer ${
+                      isRead
+                        ? "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850/60"
+                        : "bg-red-50/30 dark:bg-red-950/20 hover:bg-red-50/60 dark:hover:bg-red-950/40"
+                    }`}
+                  >
+                    {/* Category Avatar */}
+                    <div className="shrink-0 pt-0.5">
+                      <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shadow-2xs border ${
+                        item.priority === "urgent"
+                          ? "bg-red-100 dark:bg-red-900/40 border-red-200 dark:border-red-800"
+                          : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                      }`}>
+                        {getCategoryIcon(item.category, item.priority)}
+                      </div>
+                    </div>
+
+                    {/* Content */}
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            {item.category}
+                          </span>
+                          {item.priority === "urgent" && (
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-red-600 text-white animate-pulse">
+                              LIVE NOW
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {getRelativeTime(item.createdAt)}
+                        </span>
+                      </div>
+
+                      <h4 className={`text-xs font-bold leading-snug line-clamp-2 ${
+                        isRead ? "text-slate-800 dark:text-slate-200" : "text-slate-950 dark:text-white"
+                      }`}>
+                        {item.title}
+                      </h4>
+
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                        {item.message}
+                      </p>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-semibold text-slate-400">
+                          {item.senderName}
+                        </span>
+
+                        {item.actionUrl && (
+                          <Link
+                            href={item.actionUrl}
+                            onClick={() => {
+                              handleMarkAsRead(item.id);
+                              setIsOpen(false);
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
+                          >
+                            <span>Open</span>
+                            <ExternalLink size={11} />
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Unread Indicator Dot */}
+                    {!isRead && (
+                      <div className="shrink-0 flex items-center">
+                        <span className="w-2 h-2 rounded-full bg-red-600 shadow-xs" title="Unread" />
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Footer Info */}
+          <div className="px-5 py-3 bg-slate-50 dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
+            <span className="text-slate-400">
+              Role: <strong className="text-slate-600 dark:text-slate-300 capitalize">{userRole}</strong>
+            </span>
+            <Link
+              href={userRole === "admin" ? "/dashboard/admin" : userRole === "teacher" ? "/dashboard/teacher" : "/dashboard/student"}
+              onClick={() => setIsOpen(false)}
+              className="font-bold text-[#072167] dark:text-[#60a5fa] hover:underline"
+            >
+              Dashboard Alerts →
+            </Link>
+          </div>
+
+        </div>
+      )}
+    </div>
+  );
+}

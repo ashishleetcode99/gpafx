@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<questions>
+  <question>
+    <section>Quantitative Aptitude</section>
+    <text>What is 15% of 240?</text>
+    <optionA>32</optionA>
+    <optionB>36</optionB>
+    <optionC>40</optionC>
+    <optionD>28</optionD>
+    <correct>B</correct>
+    <marks>1</marks>
+    <negativeMarks>0.25</negativeMarks>
+    <explanation>15% of 240 = (15 / 100) * 240 = 36.</explanation>
+  </question>
+  <question>
+    <section>Reasoning Ability</section>
+    <text>Pointing to a photograph, a man said: 'His mother is the only daughter of my mother.' Whose photograph was it?</text>
+    <optionA>His brother</optionA>
+    <optionB>His nephew</optionB>
+    <optionC>His son</optionC>
+    <optionD>His sister</optionD>
+    <correct>B</correct>
+    <marks>1</marks>
+    <negativeMarks>0.25</negativeMarks>
+    <explanation>Only daughter of man's mother is his sister. Sister's son is nephew.</explanation>
+  </question>
+</questions>

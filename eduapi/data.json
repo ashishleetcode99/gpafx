@@ -2053,6 +2053,36 @@
   ],
   "auditLogs": [
     {
+      "id": "aud_1796740333120_lnkn",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": null,
+      "details": "User admin@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-08T14:32:13.120Z"
+    },
+    {
+      "id": "aud_1796740301066_ld0w",
+      "action": "AUTH_LOGIN_FAILED",
+      "actorId": "ashishdanav8@gmail.com",
+      "actorRole": "anonymous",
+      "targetId": null,
+      "details": "Invalid email or password",
+      "status": "failed",
+      "timestamp": "2026-12-08T14:31:41.066Z"
+    },
+    {
+      "id": "aud_1796740160798_ek57",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "tch_1",
+      "actorRole": "teacher",
+      "targetId": null,
+      "details": "User faculty@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-08T14:29:20.798Z"
+    },
+    {
       "id": "aud_1796736000257_6alc",
       "action": "AUTH_LOGOUT",
       "actorId": "usr_1796735999982",

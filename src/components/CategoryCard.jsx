@@ -107,7 +107,7 @@ export default function CategoryCard({ label, description, path }) {
           className={`absolute -top-12 -right-12 w-36 h-36 ${config.haloBg} rounded-full blur-2xl group-hover:scale-150 transition-transform duration-500 pointer-events-none`}
         />
 
-        {/* Top Row: Squircle Icon & Verified Track Badge */}
+        {/* Top Row: Squircle Icon & Track Label */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-5">
             {/* Squircle Icon */}
@@ -117,13 +117,11 @@ export default function CategoryCard({ label, description, path }) {
               <IconComponent size={22} className={config.iconColor} />
             </div>
 
-            {/* Verified Track Badge */}
-            <div
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${config.badgeBg} border ${config.badgeBorder} ${config.badgeText} text-[10px] font-black uppercase tracking-wider shadow-2xs`}
+            <span
+              className={`inline-flex items-center px-3 py-1 rounded-full ${config.badgeBg} border ${config.badgeBorder} ${config.badgeText} text-[10px] font-extrabold uppercase tracking-wider shadow-2xs`}
             >
-              <Check size={12} strokeWidth={3} className="shrink-0" />
-              <span>VERIFIED TRACK</span>
-            </div>
+              Exam Track
+            </span>
           </div>
 
           {/* Subtitle / Kicker */}

@@ -1,28 +1,59 @@
 "use client";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import CourseCard from "@/components/CourseCard";
 import { getFeaturedCourses, defaultFeaturedCourses } from "@/utils/content-store";
+import { ArrowRight } from "lucide-react";
+
 export default function PremiumCourses() {
-    // Editable from Admin → Design → Courses, so the site owner can rewrite
-    // these without touching source code.
-    const [featuredCourses, setFeaturedCourses] = useState(defaultFeaturedCourses);
-    useEffect(() => {
-        setFeaturedCourses(getFeaturedCourses());
-    }, []);
-    return (<section className="bg-white dark:bg-slate-900 py-24 px-6 transition-colors duration-200">
+  const [featuredCourses, setFeaturedCourses] = useState(defaultFeaturedCourses);
+
+  useEffect(() => {
+    setFeaturedCourses(getFeaturedCourses());
+  }, []);
+
+  return (
+    <section className="bg-[#faf7f2] dark:bg-slate-900 py-16 sm:py-24 px-4 sm:px-6 lg:px-8 transition-colors duration-200 border-y border-slate-200/70 dark:border-slate-800">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-16 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <p className="text-xs uppercase tracking-[0.32em] text-red-600 dark:text-red-400 font-extrabold">Premium Learning</p>
-            <h2 className="mt-2 text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight">Our best-selling courses.</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* Left Editorial Heading Column */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="w-7 h-[2px] bg-[#991b1b]" />
+              <span className="text-[11px] uppercase tracking-[0.26em] text-[#991b1b] dark:text-red-400 font-extrabold">
+                EXPLORE OUR COURSES
+              </span>
+            </div>
+
+            <h2 className="font-editorial text-3xl sm:text-4xl font-normal text-[#07162c] dark:text-white leading-[1.15]">
+              Discover the Right Course for Your Goals
+            </h2>
+
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Get access to structured courses for UPSC CSAT, Placement Preparation, Defence Exams, and Banking.
+            </p>
+
+            <div className="pt-2">
+              <Link
+                href="/courses"
+                className="inline-flex items-center gap-2 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] px-6 py-3 text-xs font-bold text-white shadow-md transition-all"
+              >
+                <span>View All Courses</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
           </div>
-          <a href="/courses" className="rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-6 py-3 text-xs font-bold text-slate-700 dark:text-slate-200 transition hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-red-600 dark:hover:text-red-400">
-            View all courses →
-          </a>
-        </div>
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {featuredCourses.map((course) => (<CourseCard key={course.id} course={course}/>))}
+
+          {/* Right Horizontal 4-Card Row */}
+          <div className="lg:col-span-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+              {featuredCourses.slice(0, 4).map((course) => (
+                <CourseCard key={course.id} course={course} compact />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
-    </section>);
+    </section>
+  );
 }

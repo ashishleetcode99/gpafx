@@ -113,8 +113,25 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed top-0 z-40 w-full bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 transition-colors duration-200">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 h-18 sm:h-20">
+      <header className="fixed top-0 z-40 w-full bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 transition-colors duration-200 shadow-2xs">
+        {/* Slim Dark Navy Top Info Strip (Reference Design) */}
+        <div className="hidden md:block bg-[#07162c] text-slate-200 border-b border-white/10">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between text-[11px] font-medium">
+            <div className="flex items-center gap-3">
+              <span className="font-bold text-white">Gyan Prapti Academy</span>
+              <span className="text-slate-500">|</span>
+              <span className="text-slate-300">Learn • Practice • Excel</span>
+            </div>
+            <div className="flex items-center gap-4 text-slate-300">
+              <Link href="/contact" className="hover:text-white transition">Academic Support</Link>
+              <span className="text-slate-600">|</span>
+              <a href="https://youtube.com/@gpa-gyanpraptiacademy?si=9syJ0jtoyIvKh_Vz" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">YouTube</a>
+              <a href="https://whatsapp.com/channel/0029VaLIFjJFcow2efGfPQ27" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 transition">WhatsApp</a>
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 h-16 sm:h-18">
           
           {/* Brand Logo matching Official Emblem */}
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
@@ -135,24 +152,20 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-8 xl:gap-9">
+          <nav className="hidden lg:flex items-center gap-2 xl:gap-3">
             {navigation.map((item) => {
               const active = isLinkActive(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative py-1.5 text-sm tracking-wide transition-colors duration-150 ${
+                  className={`relative px-3.5 py-1.5 rounded-full text-sm transition-all duration-150 ${
                     active
-                      ? "font-extrabold text-[#b91c1c] dark:text-red-400"
-                      : "font-semibold text-slate-700 dark:text-slate-200 hover:text-[#b91c1c] dark:hover:text-red-400"
+                      ? "font-bold bg-[#072167] text-white shadow-xs"
+                      : "font-semibold text-slate-700 dark:text-slate-200 hover:text-[#991b1b] dark:hover:text-red-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                   }`}
                 >
                   <span>{item.label}</span>
-                  {/* Active Underline Indicator matching Image 1 */}
-                  {active && (
-                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-[2.5px] rounded-full bg-[#b91c1c] dark:bg-red-400" />
-                  )}
                 </Link>
               );
             })}

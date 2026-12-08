@@ -76,6 +76,11 @@ h1, h2, h3, h4 {
   letter-spacing: -0.025em;
 }
 
+.font-editorial {
+  font-family: var(--font-serif-editorial), Georgia, serif;
+  letter-spacing: -0.015em;
+}
+
 /* Fine architectural grid background utility */
 .bg-grid-subtle {
   background-image:

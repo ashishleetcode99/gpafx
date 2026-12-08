@@ -59,7 +59,7 @@ export default function DashboardSidebar() {
           </div>
           <div>
             <span className="text-sm font-black leading-none">
-              <span className="text-[#072167] dark:text-[#60a5fa]">G</span><span className="text-[#dc2626] dark:text-[#ef4444]">PA</span>
+              <span className="text-[#072167] dark:text-[#1d4ed8]">G</span><span className="text-[#991b1b] dark:text-[#b91c1c]">PA</span>
             </span>
             <span className="text-[10px] ml-1.5 font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
               {roleName}
@@ -134,10 +134,10 @@ export default function DashboardSidebar() {
             </div>
             <div>
               <div className="text-base font-black leading-none">
-                <span className="text-[#072167] dark:text-[#60a5fa]">G</span><span className="text-[#dc2626] dark:text-[#ef4444]">PA</span>
+                <span className="text-[#072167] dark:text-[#1d4ed8]">G</span><span className="text-[#991b1b] dark:text-[#b91c1c]">PA</span>
               </div>
               <div className="text-[10px] font-bold mt-0.5">
-                <span className="text-[#072167] dark:text-[#60a5fa]">Gyan</span> <span className="text-[#dc2626] dark:text-[#ef4444]">Prapti Academy</span>
+                <span className="text-[#072167] dark:text-[#1d4ed8]">Gyan</span> <span className="text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>
               </div>
             </div>
           </Link>

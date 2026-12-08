@@ -20,22 +20,20 @@ export default function CoursesPage() {
   useEffect(() => {
     if (queryCategory) {
       const catMap = {
-        csat: "CSAT",
-        upsc: "CSAT",
-        placement: "Placement & SSC",
-        campus: "Placement & SSC",
-        ssc: "Placement & SSC",
-        defence: "Defence & Railway",
-        defense: "Defence & Railway",
-        railway: "Defence & Railway",
-        banking: "Banking",
+        csat: "UPSC CSAT",
+        upsc: "UPSC CSAT",
+        placement: "Placement Preparation",
+        campus: "Placement Preparation",
+        defence: "Defence Exams",
+        defense: "Defence Exams",
+        banking: "Banking Exams",
       };
       const mapped = catMap[queryCategory.toLowerCase()] || queryCategory;
       setSelectedCategory(mapped);
     }
   }, [queryCategory]);
 
-  const categories = ["All", "CSAT", "Placement & SSC", "Defence & Railway", "Banking"];
+  const categories = ["All", "UPSC CSAT", "Placement Preparation", "Defence Exams", "Banking Exams"];
   const levels = ["All", "BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
   // Filter & sort

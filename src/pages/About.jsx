@@ -375,7 +375,7 @@ export default function AboutPage() {
               LEARNING ADVANTAGE
             </span>
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-              Why 45,000+ Aspirants Trust <span className="text-[#60a5fa]">Gyan</span> <span className="text-[#ef4444]">Prapti Academy</span>
+              Why 45,000+ Aspirants Trust <span className="text-[#1d4ed8]">Gyan</span> <span className="text-[#b91c1c]">Prapti Academy</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
               Purpose-engineered exam hall simulation, YouTube topic masterclasses, and verified shortcuts designed to maximize your rank in TCS &amp; NTA conducted examinations.

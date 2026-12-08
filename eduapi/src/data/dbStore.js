@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import * as seed from './seedData.js';
 import connectMongoDB from '../config/db.js';
@@ -164,6 +165,27 @@ class DatabaseStore {
     } else if (!this.data.notifications || !this.data.notifications.length) {
       this.data.notifications = [...(seed.mockNotifications || [])];
       this.save();
+    }
+
+    // Bootstrap password hashes for any legacy seeded accounts missing passwordHash
+    if (Array.isArray(this.data.users)) {
+      let modified = false;
+      this.data.users = this.data.users.map((u) => {
+        if (!u.passwordHash) {
+          const defaultPass =
+            u.role === 'admin'
+              ? (process.env.INITIAL_ADMIN_PASSWORD || 'GpaAdmin@2026!')
+              : u.role === 'teacher'
+              ? (process.env.INITIAL_TEACHER_PASSWORD || 'GpaFaculty@2026!')
+              : (process.env.INITIAL_STUDENT_PASSWORD || 'GpaStudent@2026!');
+          const salt = crypto.randomBytes(16).toString('hex');
+          const derived = crypto.scryptSync(defaultPass, salt, 64).toString('hex');
+          modified = true;
+          return { ...u, passwordHash: `${salt}:${derived}` };
+        }
+        return u;
+      });
+      if (modified) this.save();
     }
 
     // Connect and sync with MongoDB Atlas

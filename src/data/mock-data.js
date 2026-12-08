@@ -1188,18 +1188,18 @@ export const homepageStats = [
 ];
 export const examCategories = [
     {
-        label: "CSAT (UPSC)",
+        label: "UPSC CSAT",
         description: "High-impact CSAT Paper-II preparation covering Comprehension, Logical Reasoning, and Data Interpretation.",
         path: "/courses?category=csat",
     },
     {
-        label: "Placement & SSC Prep",
-        description: "Campus recruitment training & SSC CGL/CHSL: Aptitude drills, Coding, Reasoning, and Mock Interviews.",
+        label: "Placement Preparation",
+        description: "Campus recruitment training: Aptitude drills, Coding, Reasoning, and Mock Interviews for top tech companies.",
         path: "/courses?category=placement",
     },
     {
-        label: "Defence & Railway Exams",
-        description: "Specialized coaching for NDA, CDS, AFCAT, RRB NTPC & Group D with technical aptitude and SSB guidance.",
+        label: "Defence Exams",
+        description: "Specialized coaching for NDA, CDS, AFCAT, and CAPF with military aptitude tests and SSB guidance.",
         path: "/courses?category=defence",
     },
     {

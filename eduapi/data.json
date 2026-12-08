@@ -6,7 +6,8 @@
       "name": "Ritika Singh",
       "role": "student",
       "profileImage": "https://api.dicebear.com/7.x/avataaars/svg?seed=Ritika",
-      "phone": "+91-9876543210"
+      "phone": "+91-9876543210",
+      "passwordHash": "17c12f82ade0999486b34018ad85dead:070eba9981524e4cc38f3bce7c4eec35de62586a55c0178d0fedec4ae15c2beb8540e48f8b0ae0116d5133ac0c70b450608e96ba332e8046eee43d5cf774a659"
     },
     {
       "id": "tch_1",
@@ -14,7 +15,8 @@
       "name": "Dr. Rajesh Kumar",
       "role": "teacher",
       "profileImage": "https://api.dicebear.com/7.x/avataaars/svg?seed=Rajesh",
-      "phone": "+91-9876543212"
+      "phone": "+91-9876543212",
+      "passwordHash": "d8ed5387fdd4d158e3ba3e7cb0286352:0891d84b28238407f6bbd058a36b2926c339337540c55894da3f3135998fcb7d93f91a92533f5f611284886281a86d239dd5c162ca652cc5fa792fe6c920c5d5"
     },
     {
       "id": "adm_1",
@@ -22,7 +24,8 @@
       "name": "Principal Administrator",
       "role": "admin",
       "profileImage": "https://api.dicebear.com/7.x/avataaars/svg?seed=Admin",
-      "phone": "+91-9876543200"
+      "phone": "+91-9876543200",
+      "passwordHash": "80e4530e78a66e38a708f5362dca5d08:e917a2cb5240143400ed218a6c7adec7ebf5c3cdde5294f1811b7f2ae3ef826a6f813a60aabd02cb63b3b135bd986f92fa29bb76cbf014341256d8f5826ad71d"
     }
   ],
   "courses": [
@@ -250,7 +253,7 @@
       "totalMarks": 200,
       "totalQuestions": 10,
       "price": 24900,
-      "formattedPrice": "\u20b9249",
+      "formattedPrice": "₹249",
       "summary": "Simulate actual UPSC CSAT 120-min paper with negative marking and webcam integrity supervision.",
       "instructions": [
         "Duration: 120 minutes.",
@@ -428,7 +431,7 @@
       "totalMarks": 200,
       "totalQuestions": 10,
       "price": 14900,
-      "formattedPrice": "\u20b9149",
+      "formattedPrice": "₹149",
       "summary": "High-yield campus recruitment aptitude test with quantitative puzzles, reasoning logic, and corporate test pattern.",
       "instructions": [
         "Duration: 120 minutes (2 Hours).",
@@ -604,7 +607,7 @@
       "totalMarks": 200,
       "totalQuestions": 10,
       "price": 18900,
-      "formattedPrice": "\u20b9189",
+      "formattedPrice": "₹189",
       "summary": "Simulated defence exam with Officer Intelligence Rating (OIR), spatial reasoning, and military mental agility tests.",
       "instructions": [
         "Duration: 120 minutes.",
@@ -633,7 +636,7 @@
           "id": 1,
           "sectionId": "sec_quant",
           "sectionName": "Mathematics & Numerical Ability",
-          "question": "What is the value of sin^2(30\u00b0) + cos^2(30\u00b0)?",
+          "question": "What is the value of sin^2(30°) + cos^2(30°)?",
           "options": [
             "A) 0",
             "B) 1",
@@ -641,7 +644,7 @@
             "D) 2"
           ],
           "correctAnswer": 1,
-          "explanation": "By standard trigonometric identity, sin^2(\u03b8) + cos^2(\u03b8) = 1 for any angle \u03b8."
+          "explanation": "By standard trigonometric identity, sin^2(θ) + cos^2(θ) = 1 for any angle θ."
         },
         {
           "id": 2,
@@ -780,7 +783,7 @@
       "totalMarks": 100,
       "totalQuestions": 10,
       "price": 19900,
-      "formattedPrice": "\u20b9199",
+      "formattedPrice": "₹199",
       "summary": "Simulated 120-minute CBT proctored test with Quantitative, Reasoning, and English sectional pattern for Banking PO/Clerk.",
       "instructions": [
         "Total duration is 120 minutes (2 Hours).",
@@ -1231,8 +1234,8 @@
       "branch": "BTECHCSE-003",
       "email": "chandan.mandal.cs28@iilm.edu",
       "candidateEmail": "chandan.mandal.cs28@iilm.edu",
-      "marks": 16.0,
-      "score": 16.0,
+      "marks": 16,
+      "score": 16,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1266,8 +1269,8 @@
       "branch": "BTECHCSE-003",
       "email": "madhav.verma.cs28@iilm.edu",
       "candidateEmail": "madhav.verma.cs28@iilm.edu",
-      "marks": 11.0,
-      "score": 11.0,
+      "marks": 11,
+      "score": 11,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1301,8 +1304,8 @@
       "branch": "BTECHCSE-003",
       "email": "kirti.gwalani.cs28@iilm.edu",
       "candidateEmail": "kirti.gwalani.cs28@iilm.edu",
-      "marks": 20.0,
-      "score": 20.0,
+      "marks": 20,
+      "score": 20,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1336,8 +1339,8 @@
       "branch": "BTECHCSE-003",
       "email": "harshita.shandilya.cs28@iilm.edu",
       "candidateEmail": "harshita.shandilya.cs28@iilm.edu",
-      "marks": 14.0,
-      "score": 14.0,
+      "marks": 14,
+      "score": 14,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1371,8 +1374,8 @@
       "branch": "BTECHCSE-003",
       "email": "ayush.sharma.cs28@iilm.edu",
       "candidateEmail": "ayush.sharma.cs28@iilm.edu",
-      "marks": 10.0,
-      "score": 10.0,
+      "marks": 10,
+      "score": 10,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1406,8 +1409,8 @@
       "branch": "BTECHCSE-003",
       "email": "pranjul.chaturvedi.cs28@iilm.edu",
       "candidateEmail": "pranjul.chaturvedi.cs28@iilm.edu",
-      "marks": 16.0,
-      "score": 16.0,
+      "marks": 16,
+      "score": 16,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1441,8 +1444,8 @@
       "branch": "BTECHCSE-003",
       "email": "divye.bhatnagar.cs28@iilm.edu",
       "candidateEmail": "divye.bhatnagar.cs28@iilm.edu",
-      "marks": 17.0,
-      "score": 17.0,
+      "marks": 17,
+      "score": 17,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1476,8 +1479,8 @@
       "branch": "BTECHCSE-003",
       "email": "shruti.singh.cs28@iilm.edu",
       "candidateEmail": "shruti.singh.cs28@iilm.edu",
-      "marks": 13.0,
-      "score": 13.0,
+      "marks": 13,
+      "score": 13,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1511,8 +1514,8 @@
       "branch": "BTECHCSE-003",
       "email": "ayush.agrawal.cs28@iilm.edu",
       "candidateEmail": "ayush.agrawal.cs28@iilm.edu",
-      "marks": 1.0,
-      "score": 1.0,
+      "marks": 1,
+      "score": 1,
       "totalMarks": 30,
       "warnings": 4,
       "violations": 4,
@@ -1546,8 +1549,8 @@
       "branch": "BTECHCSE-003",
       "email": "harsh.vardhan.cs28@iilm.edu",
       "candidateEmail": "harsh.vardhan.cs28@iilm.edu",
-      "marks": 13.0,
-      "score": 13.0,
+      "marks": 13,
+      "score": 13,
       "totalMarks": 30,
       "warnings": 0,
       "violations": 0,
@@ -1595,15 +1598,15 @@
   "notes": [
     {
       "id": "pl_aptitude",
-      "title": "Aptitude - Number System (\u0938\u0902\u0916\u094d\u092f\u093e \u092a\u0926\u094d\u0927\u0924\u093f)",
-      "hindiTitle": "\u0938\u0902\u0916\u094d\u092f\u093e \u092a\u0926\u094d\u0927\u0924\u093f (Number System) Basic to Best Concepts",
+      "title": "Aptitude - Number System (संख्या पद्धति)",
+      "hindiTitle": "संख्या पद्धति (Number System) Basic to Best Concepts",
       "category": "Aptitude",
       "type": "VIDEO",
       "format": "VIDEO",
       "videoCount": 12,
       "badge": "12 Videos",
       "description": "Complete Number System series: Introduction, Divisibility Rules, Remainder Theorem, and Unit Digits by GPA Mentors.",
-      "tagline": "LIVE 08:00 PM \u2022 Basic to Advance",
+      "tagline": "LIVE 08:00 PM • Basic to Advance",
       "sharedBy": {
         "name": "Dr. Rajesh Kumar",
         "initial": "R",
@@ -1660,15 +1663,15 @@
     },
     {
       "id": "pl_reasoning",
-      "title": "Logical Reasoning - Syllogism (\u0928\u094d\u092f\u093e\u092f\u0938\u0902\u0917\u0924 \u0924\u0930\u094d\u0915)",
-      "hindiTitle": "\u0928\u094d\u092f\u093e\u092f\u0938\u0902\u0917\u0924 \u0924\u0930\u094d\u0915 (Syllogism) Basic to Best Concepts",
+      "title": "Logical Reasoning - Syllogism (न्यायसंगत तर्क)",
+      "hindiTitle": "न्यायसंगत तर्क (Syllogism) Basic to Best Concepts",
       "category": "Logical Reasoning",
       "type": "VIDEO",
       "format": "VIDEO",
       "videoCount": 4,
       "badge": "4 Videos",
       "description": "100% Short Tricks for Syllogism: Venn diagram rules, 'Only a few', and possibility cases by GPA Mentors.",
-      "tagline": "LIVE 06:45 PM \u2022 100% New Tricks",
+      "tagline": "LIVE 06:45 PM • 100% New Tricks",
       "sharedBy": {
         "name": "Prof. Ankit Verma",
         "initial": "A",
@@ -1695,15 +1698,15 @@
     },
     {
       "id": "pl_profit_loss",
-      "title": "Profit, Loss & Discount (\u0932\u093e\u092d, \u0939\u093e\u0928\u093f \u0914\u0930 \u092c\u091f\u094d\u091f\u093e)",
-      "hindiTitle": "\u0932\u093e\u092d, \u0939\u093e\u0928\u093f \u0914\u0930 \u092c\u091f\u094d\u091f\u093e (Arithmetic Series)",
+      "title": "Profit, Loss & Discount (लाभ, हानि और बट्टा)",
+      "hindiTitle": "लाभ, हानि और बट्टा (Arithmetic Series)",
       "category": "Aptitude",
       "type": "VIDEO",
       "format": "VIDEO",
       "videoCount": 3,
       "badge": "3 Videos",
       "description": "Master Cost Price, Selling Price, Marked Price, and successive discount arithmetic tricks with GPA.",
-      "tagline": "LIVE 09:00 PM \u2022 Basic to Best Concepts",
+      "tagline": "LIVE 09:00 PM • Basic to Best Concepts",
       "sharedBy": {
         "name": "Dr. Rajesh Kumar",
         "initial": "R",
@@ -1736,15 +1739,15 @@
     },
     {
       "id": "pl_percentage",
-      "title": "Percentage (\u092a\u094d\u0930\u0924\u093f\u0936\u0924) Basic to Advance",
-      "hindiTitle": "\u092a\u094d\u0930\u0924\u093f\u0936\u0924 (Percentage) Arithmetic Session",
+      "title": "Percentage (प्रतिशत) Basic to Advance",
+      "hindiTitle": "प्रतिशत (Percentage) Arithmetic Session",
       "category": "Aptitude",
       "type": "VIDEO",
       "format": "VIDEO",
       "videoCount": 2,
       "badge": "2 Videos",
       "description": "Percentage fraction conversions, price-consumption formula, and population calculation shortcuts.",
-      "tagline": "LIVE 08:00 PM \u2022 Basic to Advance",
+      "tagline": "LIVE 08:00 PM • Basic to Advance",
       "sharedBy": {
         "name": "Dr. Rajesh Kumar",
         "initial": "R",
@@ -1984,7 +1987,7 @@
     },
     {
       "id": "notif_1",
-      "title": "\ud83d\udd34 Live Masterclass Today at 5:00 PM",
+      "title": "🔴 Live Masterclass Today at 5:00 PM",
       "message": "Dr. Rajesh Kumar will conduct an exclusive live session on Vedic Maths & Speed Syllogism Shortcuts for CSAT & Banking Aspirants.",
       "category": "classes",
       "targetAudience": "all",
@@ -1997,7 +2000,7 @@
     },
     {
       "id": "notif_2",
-      "title": "\ud83c\udfc6 Test Paper Released: SBI PO Prelims Mock #04",
+      "title": "🏆 Test Paper Released: SBI PO Prelims Mock #04",
       "message": "New full-length 100-question CBT mock exam has been released by Exam Control. 120-minute timer with real-time negative marking active.",
       "category": "exams",
       "targetAudience": "students",
@@ -2010,7 +2013,7 @@
     },
     {
       "id": "notif_3",
-      "title": "\ud83d\udcda New Study Material: CSAT Quant Formula Sheet 2026",
+      "title": "📚 New Study Material: CSAT Quant Formula Sheet 2026",
       "message": "High-yield 45-page formula handbook and shortcut PDF uploaded to Study Materials Library. Available for instant download.",
       "category": "materials",
       "targetAudience": "all",
@@ -2023,7 +2026,7 @@
     },
     {
       "id": "notif_4",
-      "title": "\u2705 Enrollment Approved: UPSC CSAT Comprehensive Batch",
+      "title": "✅ Enrollment Approved: UPSC CSAT Comprehensive Batch",
       "message": "Your UPI QR payment has been verified by the Admin Admissions desk. Full batch video lectures & test series unlocked.",
       "category": "system",
       "targetAudience": "all",
@@ -2036,7 +2039,7 @@
     },
     {
       "id": "notif_5",
-      "title": "\ud83d\udce2 Semester Test Paper Submission Window Open",
+      "title": "📢 Semester Test Paper Submission Window Open",
       "message": "All teachers can now build and activate custom exam papers using the new XML & Excel file importer in the Faculty Hub.",
       "category": "announcements",
       "targetAudience": "teachers",
@@ -2046,6 +2049,48 @@
       "actionUrl": "/dashboard/teacher?tab=builder",
       "createdAt": "2026-11-18T04:23:59.812Z",
       "readBy": []
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "aud_1796715229702_ekxt",
+      "action": "AUTH_LOGOUT",
+      "actorId": "usr_1796715228945",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "User qa_student_1796715228832@example.com signed out",
+      "status": "success",
+      "timestamp": "2026-12-08T07:33:49.702Z"
+    },
+    {
+      "id": "aud_1796715229606_64t5",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "usr_1796715228945",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "User qa_student_1796715228832@example.com signed in",
+      "status": "success",
+      "timestamp": "2026-12-08T07:33:49.606Z"
+    },
+    {
+      "id": "aud_1796715229492_at0s",
+      "action": "AUTH_LOGIN_FAILED",
+      "actorId": "qa_student_1796715228832@example.com",
+      "actorRole": "anonymous",
+      "targetId": null,
+      "details": "Invalid email or password",
+      "status": "failed",
+      "timestamp": "2026-12-08T07:33:49.492Z"
+    },
+    {
+      "id": "aud_1796715229243_v6fv",
+      "action": "AUTH_REGISTER",
+      "actorId": "usr_1796715228945",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "New student registered: qa_student_1796715228832@example.com",
+      "status": "success",
+      "timestamp": "2026-12-08T07:33:49.243Z"
     }
   ]
 }

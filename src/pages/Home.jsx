@@ -108,8 +108,8 @@ export default function HomePage() {
                   Empowering <br className="hidden sm:inline" />
                   Every Aspirant with{" "}
                   <span className="block mt-1 sm:mt-2 font-black">
-                    <span className="text-[#072167] dark:text-[#60a5fa]">Gyan</span>{" "}
-                    <span className="text-[#dc2626] dark:text-[#ef4444]">Prapti Academy</span>
+                    <span className="text-[#072167]">Gyan</span>{" "}
+                    <span className="text-[#991b1b]">Prapti Academy</span>
                   </span>
                 </h1>
 
@@ -705,7 +705,7 @@ export default function HomePage() {
 
                   {/* Subtitle Description */}
                   <p className="text-slate-600 dark:text-slate-300 max-w-xl mx-auto text-sm sm:text-base font-medium leading-relaxed">
-                    Join thousands of aspirants preparing with <span className="text-[#072167] dark:text-[#60a5fa] font-semibold">Gyan</span> <span className="text-[#dc2626] dark:text-[#ef4444] font-semibold">Prapti Academy</span>’s official lectures,
+                    Join thousands of aspirants preparing with <span className="text-[#072167] font-semibold">Gyan</span> <span className="text-[#991b1b] font-semibold">Prapti Academy</span>’s official lectures,
                     test series, and personalized performance tracking.
                   </p>
 
@@ -763,7 +763,7 @@ export default function HomePage() {
                     <Play size={13} className="fill-white" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white"><span className="text-[#60a5fa]">Gyan</span> <span className="text-[#ef4444]">Prapti Academy</span> Orientation</h3>
+                    <h3 className="text-sm font-bold text-white"><span className="text-[#1d4ed8]">Gyan</span> <span className="text-[#b91c1c]">Prapti Academy</span> Orientation</h3>
                     <p className="text-[10px] text-slate-400">Official YouTube Video Channel</p>
                   </div>
                 </div>

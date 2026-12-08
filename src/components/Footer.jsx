@@ -164,10 +164,10 @@ export default function Footer() {
               </div>
               <div>
                 <span className="block text-xl font-black tracking-tight leading-tight">
-                  <span className="text-[#1d4ed8]">G</span><span className="text-[#b91c1c]">PA</span>
+                  <span className="text-[#072167]">G</span><span className="text-[#991b1b]">PA</span>
                 </span>
                 <span className="block text-[11px] font-bold tracking-wide">
-                  <span className="text-[#1d4ed8]">Gyan</span> <span className="text-[#b91c1c]">Prapti Academy</span>
+                  <span className="text-[#072167]">Gyan</span> <span className="text-[#991b1b]">Prapti Academy</span>
                 </span>
               </div>
             </Link>
@@ -340,7 +340,7 @@ export default function Footer() {
           {/* Center Copyright */}
           <div className="text-center">
             &copy; {new Date().getFullYear()}{" "}
-            <span className="text-[#60a5fa] font-bold">Gyan</span> <span className="text-[#ef4444] font-bold">Prapti Academy</span>. All rights reserved.
+            <span className="text-[#072167] font-bold">Gyan</span> <span className="text-[#991b1b] font-bold">Prapti Academy</span>. All rights reserved.
           </div>
 
           {/* Right: Made with Heart & Red Scroll to Top Button */}

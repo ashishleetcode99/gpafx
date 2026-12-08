@@ -5,6 +5,14 @@
 import { getPublishedTests, addPublishedTest, getTestById as getLocalTestById, getPublishedVideos, addPublishedVideo, recordAttempt as recordLocalAttempt } from "@/utils/content-store";
 import { mockCourses, freeNotes, clientParticipantsRoster } from "@/data/mock-data";
 const BASE_API_URL = typeof window !== "undefined" ? "/api" : (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api");
+
+function getAuthHeaders(extra = {}) {
+    const token = typeof window !== "undefined" ? localStorage.getItem("gpa_auth_token") : null;
+    return {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...extra,
+    };
+}
 // ================= COURSES =================
 export async function fetchCourses(category, query) {
     try {
@@ -45,7 +53,7 @@ export async function fetchCourseById(idOrSlug) {
 export async function fetchEnrollments(userId) {
     try {
         const res = await fetch(`${BASE_API_URL}/enrollments?userId=${encodeURIComponent(userId)}`, {
-            headers: { "x-user-id": userId },
+            headers: getAuthHeaders({ "x-user-id": userId }),
             cache: "no-store",
         });
         if (!res.ok)
@@ -55,25 +63,21 @@ export async function fetchEnrollments(userId) {
     }
     catch (error) {
         console.warn("fetchEnrollments fallback:", error);
-        // Return mock enrolled courses for demo
-        return [
-            { id: "enr_1", userId, courseId: "course_1", course: mockCourses[0], progress: 42 },
-            { id: "enr_2", userId, courseId: "course_2", course: mockCourses[1], progress: 18 },
-        ];
+        return [];
     }
 }
 export async function submitEnrollment(userId, courseId) {
     try {
         const res = await fetch(`${BASE_API_URL}/enrollments`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ userId, courseId }),
         });
         return await res.json();
     }
     catch (error) {
         console.error("submitEnrollment error:", error);
-        return { success: true, message: "Enrolled in course (offline mode)" };
+        return { success: false, message: "Unable to complete enrollment. Please try again." };
     }
 }
 // ================= MOCK TESTS =================
@@ -110,7 +114,7 @@ export async function submitMockTest(payload) {
     try {
         const res = await fetch(`${BASE_API_URL}/mock-tests/${payload.testId}/submit`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(payload),
         });
         const json = await res.json();
@@ -205,7 +209,7 @@ export async function publishTeacherTest(payload) {
     try {
         const res = await fetch(`${BASE_API_URL}/mock-tests`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(payload),
         });
         const json = await res.json();
@@ -238,7 +242,7 @@ export async function publishTeacherVideo(payload) {
     try {
         const res = await fetch(`${BASE_API_URL}/teacher/videos`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(payload),
         });
         const json = await res.json();
@@ -265,7 +269,7 @@ export async function fetchTeacherSubmissions(testId) {
         const url = testId
             ? `${BASE_API_URL}/teacher/submissions?testId=${encodeURIComponent(testId)}`
             : `${BASE_API_URL}/teacher/submissions`;
-        const res = await fetch(url, { cache: "no-store" });
+        const res = await fetch(url, { headers: getAuthHeaders(), cache: "no-store" });
         if (!res.ok)
             throw new Error("Failed to fetch submissions");
         const json = await res.json();
@@ -281,7 +285,7 @@ export async function toggleMockTestResults(testId, released) {
     try {
         const res = await fetch(`${BASE_API_URL}/mock-tests/${testId}/release-results`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(typeof released === "boolean" ? { released } : {}),
         });
         return await res.json();
@@ -292,7 +296,7 @@ export async function toggleMockTestResults(testId, released) {
 }
 export async function fetchMockTestParticipants(testId) {
     try {
-        const res = await fetch(`${BASE_API_URL}/mock-tests/${testId}/participants`, { cache: "no-store" });
+        const res = await fetch(`${BASE_API_URL}/mock-tests/${testId}/participants`, { headers: getAuthHeaders(), cache: "no-store" });
         if (!res.ok) throw new Error("Failed to fetch test participants");
         const json = await res.json();
         return json.data || [];
@@ -341,7 +345,7 @@ export async function updatePaymentSettings(settings) {
     try {
         const res = await fetch(`${BASE_API_URL}/settings/payment`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(settings),
         });
         return await res.json();
@@ -355,21 +359,15 @@ export async function submitCoursePayment(data) {
     try {
         const res = await fetch(`${BASE_API_URL}/enrollments/submit-payment`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(data),
         });
         return await res.json();
     } catch (error) {
-        console.warn("submitCoursePayment network error, fallback to local:", error);
+        console.error("submitCoursePayment error:", error);
         return {
-            success: true,
-            message: "Payment receipt recorded (offline mode). Admin verification pending.",
-            data: {
-                id: `enr_${Date.now()}`,
-                ...data,
-                status: "PENDING",
-                enrolledAt: new Date().toISOString(),
-            },
+            success: false,
+            message: "Unable to reach payment verification server. Please check your connection and retry.",
         };
     }
 }
@@ -381,7 +379,7 @@ export async function fetchEnrollmentStatus(userId, courseId) {
             courseId: courseId || "",
         });
         const res = await fetch(`${BASE_API_URL}/enrollments/status?${params.toString()}`, {
-            headers: userId ? { "x-user-id": userId } : {},
+            headers: getAuthHeaders(userId ? { "x-user-id": userId } : {}),
             cache: "no-store",
         });
         if (!res.ok) throw new Error("Failed to fetch enrollment status");
@@ -400,6 +398,7 @@ export async function fetchAllEnrollments(filters = {}) {
         if (filters.courseId && filters.courseId.toLowerCase() !== "all") params.set("courseId", filters.courseId);
 
         const res = await fetch(`${BASE_API_URL}/enrollments?${params.toString()}`, {
+            headers: getAuthHeaders(),
             cache: "no-store",
         });
         if (!res.ok) throw new Error("Failed to fetch enrollments");
@@ -415,7 +414,7 @@ export async function updateEnrollmentStatus(enrollmentId, status, notes = "", v
     try {
         const res = await fetch(`${BASE_API_URL}/enrollments/${enrollmentId}/status`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ status, notes, verifiedBy }),
         });
         return await res.json();
@@ -522,7 +521,7 @@ export async function broadcastNotification(notifData) {
   try {
     const res = await fetch(`${BASE_API_URL}/notifications`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(notifData)
     });
     return await res.json();
@@ -536,7 +535,7 @@ export async function markNotificationRead(id, userId = "") {
   try {
     const res = await fetch(`${BASE_API_URL}/notifications/${id}/read`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ userId })
     });
     return await res.json();
@@ -550,7 +549,7 @@ export async function markAllNotificationsRead(userId = "", role = "all") {
   try {
     const res = await fetch(`${BASE_API_URL}/notifications/read-all`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ userId, role })
     });
     return await res.json();
@@ -563,11 +562,56 @@ export async function markAllNotificationsRead(userId = "", role = "all") {
 export async function deleteNotification(id) {
   try {
     const res = await fetch(`${BASE_API_URL}/notifications/${id}`, {
-      method: "DELETE"
+      method: "DELETE",
+      headers: getAuthHeaders(),
     });
     return await res.json();
   } catch (err) {
     console.error("deleteNotification error:", err);
     return { success: false, message: err.message };
+  }
+}
+
+// ================= ADMIN USER & AUDIT ENDPOINTS =================
+export async function fetchAllUsersAdmin() {
+  try {
+    const res = await fetch(`${BASE_API_URL}/auth/users`, {
+      headers: getAuthHeaders(),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error("Unauthorized or failed to fetch users");
+    const json = await res.json();
+    return json.data || [];
+  } catch (err) {
+    console.warn("fetchAllUsersAdmin error:", err);
+    return null;
+  }
+}
+
+export async function banUserAdmin(userId, banned, reason) {
+  try {
+    const res = await fetch(`${BASE_API_URL}/auth/users/${userId}/ban`, {
+      method: "PUT",
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ banned, reason }),
+    });
+    return await res.json();
+  } catch (err) {
+    return { success: false, message: err.message };
+  }
+}
+
+export async function fetchAuditLogsAdmin() {
+  try {
+    const res = await fetch(`${BASE_API_URL}/auth/audit-logs`, {
+      headers: getAuthHeaders(),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error("Failed to fetch audit logs");
+    const json = await res.json();
+    return json.data || [];
+  } catch (err) {
+    console.warn("fetchAuditLogsAdmin error:", err);
+    return [];
   }
 }

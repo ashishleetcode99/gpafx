@@ -23,9 +23,9 @@ export default function CategoryCard({ label, description, path }) {
         haloBg: "bg-purple-500/15 dark:bg-purple-500/20",
         btnGradient: "bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:from-[#6d28d9] hover:to-[#5b21b6] shadow-md shadow-purple-600/25",
         imgSrc: "/cat-upsc-3d.png",
-        imgAlt: "3D CSAT Prep",
-        titlePrefix: "CSAT",
-        titleSuffix: "(UPSC)",
+        imgAlt: "3D UPSC CSAT Prep",
+        titlePrefix: "UPSC",
+        titleSuffix: "CSAT",
         shortDesc: "High-impact CSAT preparation covering Comprehension, Reasoning & Quant.",
       }
     : norm.includes("place") || norm.includes("campus") || norm.includes("ssc")
@@ -45,10 +45,10 @@ export default function CategoryCard({ label, description, path }) {
         haloBg: "bg-blue-500/15 dark:bg-blue-500/20",
         btnGradient: "bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] hover:from-[#1d4ed8] hover:to-[#1e40af] shadow-md shadow-blue-600/25",
         imgSrc: "/cat-ssc-3d.png",
-        imgAlt: "3D Placement & SSC Prep",
-        titlePrefix: "Placement &",
-        titleSuffix: "SSC Exams",
-        shortDesc: "Campus recruitment training & SSC: Aptitude, Logical Reasoning, Coding & Verbal.",
+        imgAlt: "3D Placement Preparation",
+        titlePrefix: "Placement",
+        titleSuffix: "Preparation",
+        shortDesc: "Campus recruitment training: Aptitude, Logical Reasoning, Coding & Verbal.",
       }
     : norm.includes("defen") || norm.includes("nda") || norm.includes("cds") || norm.includes("railway")
     ? {
@@ -67,10 +67,10 @@ export default function CategoryCard({ label, description, path }) {
         haloBg: "bg-emerald-500/15 dark:bg-emerald-500/20",
         btnGradient: "bg-gradient-to-r from-[#059669] to-[#047857] hover:from-[#047857] hover:to-[#065f46] shadow-md shadow-emerald-600/25",
         imgSrc: "/cat-railway-3d.png",
-        imgAlt: "3D Defence & Railway Prep",
-        titlePrefix: "Defence &",
-        titleSuffix: "Railway Exams",
-        shortDesc: "Rigorous coaching for NDA, CDS, AFCAT & Indian Railways with CBT aptitude & SSB guidance.",
+        imgAlt: "3D Defence Exams Prep",
+        titlePrefix: "Defence",
+        titleSuffix: "Exams",
+        shortDesc: "Rigorous coaching for NDA, CDS, AFCAT & CAPF with CBT aptitude & SSB guidance.",
       }
     : {
         themeKey: "banking",
@@ -139,22 +139,11 @@ export default function CategoryCard({ label, description, path }) {
             <span className="text-slate-800 dark:text-slate-100">{config.titleSuffix}</span>
           </h3>
 
-          {/* Middle Content: Description text & 3D Illustration */}
-          <div className="relative min-h-[110px] mt-2 mb-4">
-            {/* Description text */}
-            <p className="text-xs sm:text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 font-medium pr-24 z-10 relative">
+          {/* Middle Content: Description text */}
+          <div className="mt-2 mb-4 min-h-[84px]">
+            <p className="text-xs sm:text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 font-medium">
               {description || config.shortDesc}
             </p>
-
-            {/* 3D Illustration Graphic */}
-            <div className="absolute right-[-10px] bottom-[-15px] w-28 h-28 pointer-events-none z-0 group-hover:scale-110 group-hover:-translate-y-1 transition-transform duration-300 ease-out">
-              <img
-                src={config.imgSrc}
-                alt={config.imgAlt}
-                className="w-full h-full object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.12)]"
-                loading="lazy"
-              />
-            </div>
           </div>
         </div>
 

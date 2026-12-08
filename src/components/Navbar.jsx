@@ -125,8 +125,8 @@ export default function Navbar() {
             />
             <div className="hidden sm:block">
               <span className="block text-base font-black tracking-tight leading-tight">
-                <span className="text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
-                <span className="text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>
+                <span className="text-[#072167]">Gyan</span>{" "}
+                <span className="text-[#991b1b]">Prapti Academy</span>
               </span>
               <span className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 tracking-wider">
                 Growing Your Dreams With Us...
@@ -413,8 +413,8 @@ export default function Navbar() {
               <img src="/gpa-logo-clean.png" alt="Gyan Prapti Academy" className="h-10 w-10 rounded-full object-contain border border-slate-200 dark:border-slate-800" />
               <div>
                 <span className="block text-sm font-black leading-tight">
-                  <span className="text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
-                  <span className="text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>
+                  <span className="text-[#072167]">Gyan</span>{" "}
+                  <span className="text-[#991b1b]">Prapti Academy</span>
                 </span>
                 <span className="block text-[9px] font-bold text-slate-500 dark:text-slate-400">
                   Growing Your Dreams With Us...

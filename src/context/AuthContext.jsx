@@ -1,75 +1,208 @@
 "use client";
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { avatarUrl } from "@/utils/avatar";
-import { registerUser, isBanned } from "@/utils/content-store";
-export const DEMO_USERS = {
-    student: { id: "std_1", name: "Ritika Singh (Student)", email: "student@gpaacademy.in", role: "student", avatar: avatarUrl("Ritika") },
-    teacher: { id: "tch_1", name: "Dr. Rajesh Kumar (Faculty)", email: "faculty@gpaacademy.in", role: "teacher", avatar: avatarUrl("Rajesh") },
-    admin: { id: "adm_1", name: "Principal Administrator", email: "admin@gpaacademy.in", role: "admin", avatar: avatarUrl("Admin") },
-};
+
+const TOKEN_KEY = "gpa_auth_token";
+const USER_KEY = "gpa_auth_user";
+
 function roleHome(role) {
-    return role === "admin" ? "/dashboard/admin" : role === "teacher" ? "/dashboard/teacher" : "/dashboard/student";
+  return role === "admin"
+    ? "/dashboard/admin"
+    : role === "teacher"
+    ? "/dashboard/teacher"
+    : "/dashboard/student";
 }
+
+export function getStoredToken() {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(TOKEN_KEY);
+}
+
 const AuthContext = createContext({
-    user: null,
-    login: () => false,
-    registerWithOtp: () => false,
-    demoLogin: () => false,
-    logout: () => { },
-    updateUser: () => { },
+  user: null,
+  authLoading: true,
+  login: async () => ({ success: false }),
+  register: async () => ({ success: false }),
+  sendOtp: async () => ({ success: false }),
+  verifyOtpLogin: async () => ({ success: false }),
+  logout: async () => {},
+  updateUser: () => {},
 });
+
 export function AuthProvider({ children }) {
-    const [user, setUser] = useState(null);
-    const router = useRouter();
-    useEffect(() => {
-        const saved = localStorage.getItem("gpa_auth_user");
-        if (!saved)
-            return;
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const router = useRouter();
+
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const savedUser = localStorage.getItem(USER_KEY);
+      if (!token) {
+        localStorage.removeItem(USER_KEY);
+        if (active) {
+          setUser(null);
+          setAuthLoading(false);
+        }
+        return;
+      }
+
+      if (savedUser) {
         try {
-            const parsed = JSON.parse(saved);
-            if (isBanned(parsed.id)) {
-                localStorage.removeItem("gpa_auth_user");
-                router.push("/login");
-                return;
-            }
-            setUser(parsed);
+          if (active) setUser(JSON.parse(savedUser));
+        } catch {
+          localStorage.removeItem(USER_KEY);
         }
-        catch {
-            setUser(null);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-    const persist = (authUser) => {
-        const registered = registerUser(authUser);
-        if (registered.banned) {
-            alert(`This account has been suspended.${registered.banReason ? ` Reason: ${registered.banReason}` : ""} Contact GPA support for help.`);
-            return false;
-        }
-        setUser(authUser);
-        localStorage.setItem("gpa_auth_user", JSON.stringify(authUser));
-        router.push(roleHome(authUser.role));
-        return true;
-    };
-    const login = (email, role = "student") => persist({ id: email.toLowerCase(), name: email.split("@")[0], email, role, avatar: avatarUrl(email) });
-    const registerWithOtp = (name, email, role = "student") => persist({ id: email.toLowerCase(), name: name || email.split("@")[0], email, role, avatar: avatarUrl(name || email) });
-    const demoLogin = (role) => persist(DEMO_USERS[role]);
-    const logout = () => {
-        setUser(null);
-        localStorage.removeItem("gpa_auth_user");
-        router.push("/login");
-    };
-    const updateUser = (patch) => {
-        setUser((prev) => {
-            if (!prev)
-                return prev;
-            const next = { ...prev, ...patch };
-            localStorage.setItem("gpa_auth_user", JSON.stringify(next));
-            return next;
+      }
+
+      try {
+        const res = await fetch("/api/auth/me", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
         });
+        if (!res.ok) {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+          if (active) setUser(null);
+        } else {
+          const json = await res.json();
+          if (json.success && json.data) {
+            localStorage.setItem(USER_KEY, JSON.stringify(json.data));
+            if (active) setUser(json.data);
+          }
+        }
+      } catch {
+        // Keep cached user only while token exists and network is temporarily unreachable
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    }
+    restoreSession();
+    return () => {
+      active = false;
     };
-    return (<AuthContext.Provider value={{ user, login, registerWithOtp, demoLogin, logout, updateUser }}>
+  }, []);
+
+  const persistSession = (authUser, token) => {
+    if (!authUser || !token) return false;
+    setUser(authUser);
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(authUser));
+    router.push(roleHome(authUser.role));
+    return true;
+  };
+
+  const login = async (email, password) => {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        return { success: false, message: json.message || "Invalid email or password." };
+      }
+      persistSession(json.data, json.token);
+      return { success: true, data: json.data };
+    } catch {
+      return { success: false, message: "Unable to reach authentication server. Please try again." };
+    }
+  };
+
+  const register = async (name, email, password, phone = "") => {
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password, phone }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        return { success: false, message: json.message || "Registration failed." };
+      }
+      persistSession(json.data, json.token);
+      return { success: true, data: json.data };
+    } catch {
+      return { success: false, message: "Unable to reach registration server. Please try again." };
+    }
+  };
+
+  const sendOtp = async (contact) => {
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contact }),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, message: "Failed to dispatch verification code." };
+    }
+  };
+
+  const verifyOtpLogin = async (contact, otp) => {
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contact, otp }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        return { success: false, message: json.message || "Invalid or expired OTP." };
+      }
+      persistSession(json.data, json.token);
+      return { success: true, data: json.data };
+    } catch {
+      return { success: false, message: "Verification failed. Please try again." };
+    }
+  };
+
+  const logout = async () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) {
+      try {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Proceed with local sign-out even if network call fails
+      }
+    }
+    setUser(null);
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    router.push("/login");
+  };
+
+  const updateUser = (patch) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      localStorage.setItem(USER_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        authLoading,
+        login,
+        register,
+        sendOtp,
+        verifyOtpLogin,
+        logout,
+        updateUser,
+      }}
+    >
       {children}
-    </AuthContext.Provider>);
+    </AuthContext.Provider>
+  );
 }
+
 export const useAuth = () => useContext(AuthContext);

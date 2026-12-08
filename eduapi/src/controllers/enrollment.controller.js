@@ -1,16 +1,21 @@
 import { db } from '../data/dbStore.js';
+import { recordAuditLog } from '../middleware/auth.middleware.js';
 
 /**
  * GET /api/enrollments
  * Supports query params: userId, status, courseId
+ * Enforces horizontal isolation: students can only read their own enrollments.
  */
 export const getEnrollments = (req, res) => {
   try {
     const { userId, status, courseId } = req.query;
-    const headerUserId = req.headers['x-user-id'];
+    const effectiveUserId =
+      req.authUser.role === 'student'
+        ? req.authUser.id
+        : (userId || undefined);
 
     const enrollments = db.getEnrollments({
-      userId: userId || headerUserId,
+      userId: effectiveUserId,
       status,
       courseId
     });
@@ -32,13 +37,16 @@ export const getEnrollments = (req, res) => {
  */
 export const getEnrollmentStatus = (req, res) => {
   try {
-    const userId = req.query.userId || req.headers['x-user-id'];
+    const userId =
+      req.authUser.role === 'student'
+        ? req.authUser.id
+        : (req.query.userId || req.authUser.id);
     const { courseId } = req.query;
 
-    if (!userId || !courseId) {
+    if (!courseId) {
       return res.status(400).json({
         success: false,
-        message: "Both 'userId' and 'courseId' query parameters are required"
+        message: "'courseId' query parameter is required"
       });
     }
 
@@ -71,21 +79,19 @@ export const getEnrollmentStatus = (req, res) => {
 export const submitPayment = (req, res) => {
   try {
     const {
-      userId,
       studentName,
       studentEmail,
       studentPhone,
       courseId,
-      amount,
       utrNumber,
       screenshotUrl
     } = req.body;
 
-    const studentIdentifier = userId || studentEmail;
-    if (!studentIdentifier || !courseId || !utrNumber) {
+    const studentIdentifier = req.authUser.id;
+    if (!courseId || !utrNumber) {
       return res.status(400).json({
         success: false,
-        message: "studentEmail/userId, courseId, and utrNumber are required fields"
+        message: "courseId and utrNumber are required fields"
       });
     }
 
@@ -97,18 +103,36 @@ export const submitPayment = (req, res) => {
       });
     }
 
+    const existing = db.getEnrollmentByStudentAndCourse(studentIdentifier, course.id);
+    if (existing && (existing.status === 'APPROVED' || existing.status === 'PENDING')) {
+      return res.status(409).json({
+        success: false,
+        message: existing.status === 'APPROVED'
+          ? 'You are already enrolled in this course.'
+          : 'A payment verification request is already pending for this course.'
+      });
+    }
+
     const enrollment = db.addEnrollment({
       userId: studentIdentifier,
-      studentName: studentName || '',
-      studentEmail: studentEmail || (studentIdentifier.includes('@') ? studentIdentifier : ''),
+      studentName: studentName || req.authUser.name || '',
+      studentEmail: studentEmail || req.authUser.email || '',
       studentPhone: studentPhone || '',
       courseId: course.id,
       courseTitle: course.title,
-      amount: typeof amount === 'number' ? amount : (course.price || 0),
+      amount: course.price || 0,
       utrNumber: String(utrNumber).trim(),
       screenshotUrl: screenshotUrl || '',
       status: 'PENDING',
       paymentMethod: 'UPI_QR'
+    });
+
+    recordAuditLog({
+      action: 'PAYMENT_SUBMITTED',
+      actorId: req.authUser.id,
+      actorRole: req.authUser.role,
+      targetId: enrollment.id,
+      details: `Submitted UTR ${String(utrNumber).trim()} for ${course.title}`,
     });
 
     return res.status(201).json({
@@ -129,7 +153,7 @@ export const submitPayment = (req, res) => {
 export const updateEnrollmentStatus = (req, res) => {
   try {
     const { id } = req.params;
-    const { status, verifiedBy, notes } = req.body;
+    const { status, notes } = req.body;
 
     if (!status || !['APPROVED', 'REJECTED'].includes(status.toUpperCase())) {
       return res.status(400).json({
@@ -138,13 +162,21 @@ export const updateEnrollmentStatus = (req, res) => {
       });
     }
 
-    const updated = db.updateEnrollmentStatus(id, status.toUpperCase(), verifiedBy, notes);
+    const updated = db.updateEnrollmentStatus(id, status.toUpperCase(), req.authUser.id, notes);
     if (!updated) {
       return res.status(404).json({
         success: false,
         message: `Enrollment with id '${id}' not found`
       });
     }
+
+    recordAuditLog({
+      action: `ENROLLMENT_${status.toUpperCase()}`,
+      actorId: req.authUser.id,
+      actorRole: req.authUser.role,
+      targetId: id,
+      details: `${status.toUpperCase()} enrollment ${id} (${updated.courseTitle || ''})`,
+    });
 
     return res.json({
       success: true,

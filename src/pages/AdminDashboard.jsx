@@ -7,7 +7,7 @@ import { getAllUsers, setBanStatus, getViolationCount, getMarqueeItems, setMarqu
 import CourseCard from "@/components/CourseCard";
 import { mockTestsData, GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
 import { Users, GraduationCap, BookOpen, Award, Video, Search, ShieldOff, ShieldCheck, ExternalLink, Plus, Upload, BarChart3, X, Palette, Flame, Trash2, RotateCcw, Check, LayoutGrid, Radio, Megaphone, Send, Bell, RefreshCw, CheckCircle2 } from "lucide-react";
-import { fetchNotifications, broadcastNotification, deleteNotification } from "@/api/apiClient";
+import { fetchNotifications, broadcastNotification, deleteNotification, fetchAllUsersAdmin, banUserAdmin } from "@/api/apiClient";
 const TABS = ["Overview", "Students", "Teachers", "Broadcasts", "Design"];
 const DESIGN_SECTIONS = ["Ticker", "Exam Categories", "Courses"];
 export default function AdminDashboard() {
@@ -112,11 +112,19 @@ export default function AdminDashboard() {
     };
 
     useEffect(() => {
-        setUsers(getAllUsers());
+        let active = true;
+        async function loadAdminData() {
+            const backendUsers = await fetchAllUsersAdmin();
+            if (active) {
+                setUsers(Array.isArray(backendUsers) && backendUsers.length > 0 ? backendUsers : getAllUsers());
+            }
+        }
+        loadAdminData();
         setMarquee(getMarqueeItems());
         setCategories(getExamCategories());
         setCourses(getFeaturedCourses());
         loadNotifications();
+        return () => { active = false; };
     }, [tab]);
     const updateMarqueeItem = (idx, field, value) => {
         setMarquee((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: value } : it)));
@@ -230,18 +238,32 @@ export default function AdminDashboard() {
     const students = users.filter((u) => u.role === "student");
     const teachers = users.filter((u) => u.role === "teacher");
     const bannedCount = users.filter((u) => u.banned).length;
-    const toggleBan = (target) => {
+    const toggleBan = async (target) => {
         if (target.banned) {
-            setUsers(setBanStatus(target.id, false));
+            const res = await banUserAdmin(target.id, false);
+            if (res && res.success === false) {
+                alert(res.message || "Unable to restore user.");
+                return;
+            }
+            setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, banned: false, banReason: undefined } : u)));
+            setBanStatus(target.id, false);
             return;
         }
         setBanReason("");
         setBanTarget(target);
     };
-    const confirmBan = () => {
+    const confirmBan = async () => {
         if (!banTarget)
             return;
-        setUsers(setBanStatus(banTarget.id, true, banReason.trim() || "Violation of platform policy"));
+        const reason = banReason.trim() || "Violation of platform policy";
+        const res = await banUserAdmin(banTarget.id, true, reason);
+        if (res && res.success === false) {
+            alert(res.message || "Unable to suspend user.");
+            setBanTarget(null);
+            return;
+        }
+        setUsers((prev) => prev.map((u) => (u.id === banTarget.id ? { ...u, banned: true, banReason: reason } : u)));
+        setBanStatus(banTarget.id, true, reason);
         setBanTarget(null);
     };
     const roster = (list) => list.filter((u) => u.name.toLowerCase().includes(query.toLowerCase()) || u.email.toLowerCase().includes(query.toLowerCase()));

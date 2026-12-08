@@ -49,7 +49,7 @@ export default function MockTestsPage() {
         {/* Header Banner */}
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-extrabold uppercase tracking-widest">
-            <ShieldCheck size={14} /> TCS iON & CampX Supervised CBT Hall
+            <ShieldCheck size={14} /> Proctored CBT Exam Hall
           </div>
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
             Full-Length CBT Mock Tests
@@ -93,7 +93,7 @@ export default function MockTestsPage() {
 
         {/* Mock Test Cards Grid */}
         {filteredTests.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {filteredTests.map((test) => (
               <div
                 key={test.id}

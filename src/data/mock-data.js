@@ -1228,7 +1228,7 @@ export const testimonials = [
 export const faqItems = [
     {
         question: "How does the proctored mock test work?",
-        answer: "Our Testbook-style test room includes a 120-minute timer, live camera preview, fullscreen mode, and auto-submit anti-cheating detection if you switch tabs or minimize the window.",
+        answer: "Our proctored CBT exam room includes a 120-minute timer, live camera preview, fullscreen mode, and auto-submit anti-cheating detection if you switch tabs or minimize the window.",
     },
     {
         question: "Can teachers assign YouTube video lectures to students?",

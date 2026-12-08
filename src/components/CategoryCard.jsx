@@ -97,7 +97,7 @@ export default function CategoryCard({ label, description, path }) {
   const IconComponent = config.icon;
 
   return (
-    <TiltCard className="rounded-[28px] transition-all duration-300">
+    <TiltCard className="h-full rounded-[28px] transition-all duration-300">
       <Link
         href={path}
         className={`group relative flex h-full flex-col justify-between rounded-[28px] ${config.cardBg} border ${config.cardBorder} p-6 sm:p-7 ${config.cardShadow} transition-all duration-300 overflow-hidden`}

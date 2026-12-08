@@ -119,7 +119,6 @@ export default function Footer() {
     { label: "About Us", href: "/about", icon: Info },
     { label: "Contact", href: "/contact", icon: Mail },
     { label: "Careers", href: "/careers", icon: Briefcase },
-    { label: "Careers & Jobs", href: "/careers", icon: Bell },
     { label: "Our Mission", href: "/about", icon: Compass },
   ];
 
@@ -164,10 +163,10 @@ export default function Footer() {
               </div>
               <div>
                 <span className="block text-xl font-black tracking-tight leading-tight">
-                  <span className="text-[#072167]">G</span><span className="text-[#991b1b]">PA</span>
+                  <span className="text-[#60a5fa]">G</span><span className="text-[#f87171]">PA</span>
                 </span>
                 <span className="block text-[11px] font-bold tracking-wide">
-                  <span className="text-[#072167]">Gyan</span> <span className="text-[#991b1b]">Prapti Academy</span>
+                  <span className="text-[#60a5fa]">Gyan</span> <span className="text-[#f87171]">Prapti Academy</span>
                 </span>
               </div>
             </Link>
@@ -340,7 +339,7 @@ export default function Footer() {
           {/* Center Copyright */}
           <div className="text-center">
             &copy; {new Date().getFullYear()}{" "}
-            <span className="text-[#072167] font-bold">Gyan</span> <span className="text-[#991b1b] font-bold">Prapti Academy</span>. All rights reserved.
+            <span className="text-[#60a5fa] font-bold">Gyan</span> <span className="text-[#f87171] font-bold">Prapti Academy</span>. All rights reserved.
           </div>
 
           {/* Right: Made with Heart & Red Scroll to Top Button */}

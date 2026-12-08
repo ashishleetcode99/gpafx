@@ -13,7 +13,7 @@ export default function Testimonials() {
       ...testimonials[1],
       category: "placement",
       avatar: "/testi-avatar-vikram.png",
-      graphic3d: "/testi-graphic-ssc.png",
+      graphic3d: "/testi-graphic-upsc.png",
     },
     {
       ...testimonials[2],
@@ -24,18 +24,9 @@ export default function Testimonials() {
   ];
 
   return (
-    <section className="py-24 px-4 sm:px-6 lg:px-8 bg-slate-50/70 dark:bg-slate-950/80 transition-colors duration-200 relative overflow-hidden">
+    <section className="py-24 px-4 sm:px-6 lg:px-8 bg-[#faf7f2] dark:bg-slate-950/80 transition-colors duration-200 relative overflow-hidden">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[350px] bg-rose-500/5 dark:bg-rose-500/10 blur-[130px] pointer-events-none" />
-
-      {/* Floating Paper Airplane & Dotted Trajectory in Top Right */}
-      <div className="absolute top-10 right-4 sm:right-16 lg:right-28 pointer-events-none z-10 hidden sm:block">
-        <img
-          src="/testi-paper-plane.png"
-          alt=""
-          className="w-20 sm:w-28 h-auto object-contain opacity-90 drop-shadow-sm animate-pulse"
-        />
-      </div>
 
       <div className="mx-auto max-w-7xl relative z-10">
         {/* Section Header matching Image 1 */}

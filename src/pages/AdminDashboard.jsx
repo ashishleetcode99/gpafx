@@ -268,40 +268,43 @@ export default function AdminDashboard() {
     };
     const roster = (list) => list.filter((u) => u.name.toLowerCase().includes(query.toLowerCase()) || u.email.toLowerCase().includes(query.toLowerCase()));
     return (<div className="max-w-6xl mx-auto pb-14">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Admin · {user?.name}</p>
-          <h1 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">Platform Control</h1>
-        </div>
-        <div className="flex gap-2">
-          {["Manage Courses", "Create Course", "Upload Notes", "Analytics"].map((label, i) => (<Link key={label} href={["/dashboard/admin/manage-courses", "/dashboard/admin/create-course", "/dashboard/admin/upload-notes", "/dashboard/admin/analytics"][i]} className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500 transition">
-              {[<BookOpen key="a" size={12}/>, <Plus key="b" size={12}/>, <Upload key="c" size={12}/>, <BarChart3 key="d" size={12}/>][i]}
-              {label}
-            </Link>))}
+      {/* Command Center Header */}
+      <div className="rounded-2xl bg-[#07162c] text-white p-6 sm:p-7 mb-6 relative overflow-hidden border border-slate-800 shadow-lg">
+        <div className="absolute inset-0 bg-grid-subtle opacity-20 pointer-events-none" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-rose-400">System Administration · {user?.name}</p>
+            <h1 className="text-xl sm:text-2xl font-black text-white mt-1 tracking-tight">Platform Command Center</h1>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {["Manage Courses", "Create Course", "Upload Notes", "Analytics"].map((label, i) => (<Link key={label} href={["/dashboard/admin/manage-courses", "/dashboard/admin/create-course", "/dashboard/admin/upload-notes", "/dashboard/admin/analytics"][i]} className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white transition">
+                {[<BookOpen key="a" size={12}/>, <Plus key="b" size={12}/>, <Upload key="c" size={12}/>, <BarChart3 key="d" size={12}/>][i]}
+                {label}
+              </Link>))}
+          </div>
         </div>
       </div>
 
       {/* Tabs — Design isn't listed here; it's reachable from the sidebar link only */}
-      <div className="flex gap-5 border-b border-slate-200 dark:border-slate-800 mb-6">
-        {TABS.filter((t) => t !== "Design").map((t) => (<button key={t} onClick={() => setTab(t)} className={`pb-3 text-xs font-bold border-b-2 transition ${tab === t ? "border-red-600 text-slate-900 dark:text-white" : "border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"}`}>
+      <div className="flex flex-wrap gap-4 sm:gap-6 border-b border-slate-200 dark:border-slate-800 mb-6">
+        {TABS.filter((t) => t !== "Design").map((t) => (<button key={t} onClick={() => setTab(t)} className={`pb-3 text-xs font-bold border-b-2 transition ${tab === t ? "border-[#991b1b] text-slate-900 dark:text-white" : "border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"}`}>
             {t}
           </button>))}
       </div>
 
       {tab === "Overview" && (<div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-                { label: "Students", value: students.length, icon: <GraduationCap size={14}/> },
-                { label: "Teachers", value: teachers.length, icon: <Users size={14}/> },
-                { label: "Mock Tests", value: mockTestsData.length, icon: <Award size={14}/> },
-                { label: "Suspended", value: bannedCount, icon: <ShieldOff size={14}/> },
-            ].map((s) => (<div key={s.label} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5">
-                <div className="flex items-center justify-between text-slate-400">
+                { label: "Students", value: students.length, icon: <GraduationCap size={15} className="text-blue-600 dark:text-blue-400"/> },
+                { label: "Teachers", value: teachers.length, icon: <Users size={15} className="text-emerald-600 dark:text-emerald-400"/> },
+                { label: "Mock Tests", value: mockTestsData.length, icon: <Award size={15} className="text-amber-600 dark:text-amber-400"/> },
+                { label: "Suspended", value: bannedCount, icon: <ShieldOff size={15} className="text-red-600 dark:text-red-400"/> },
+            ].map((s) => (<div key={s.label} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs hover:shadow-md transition-all">
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                   <span className="text-[10px] font-bold uppercase tracking-wider">{s.label}</span>
                   {s.icon}
                 </div>
-                <div className="text-xl font-black text-slate-900 dark:text-white mt-1">{s.value}</div>
+                <div className="text-2xl font-mono font-black text-slate-900 dark:text-white mt-1.5">{s.value}</div>
               </div>))}
           </div>
 

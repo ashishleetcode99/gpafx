@@ -13,7 +13,7 @@ export default function ExamCategories() {
   }, []);
 
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-50/70 dark:bg-slate-950/80 transition-colors duration-200 relative overflow-hidden">
+    <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[#faf7f2] dark:bg-slate-950/80 transition-colors duration-200 relative overflow-hidden">
       {/* Background Ambient Light */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[300px] bg-rose-500/5 dark:bg-rose-500/10 blur-[120px] pointer-events-none" />
 
@@ -58,9 +58,9 @@ export default function ExamCategories() {
         </div>
 
         {/* 4 Cards Grid */}
-        <StaggerGrid className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <StaggerGrid className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 items-stretch">
           {examCategories.map((category) => (
-            <StaggerItem key={category.label}>
+            <StaggerItem key={category.label} className="h-full">
               <CategoryCard {...category} />
             </StaggerItem>
           ))}

@@ -99,23 +99,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="flex flex-col min-h-screen bg-[#faf7f2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 relative">
       <Navbar />
-      <main className="flex-1 flex flex-col justify-center pt-28 pb-20 px-4 sm:px-6">
-        <div className="mx-auto w-full max-w-lg">
+      <main className="flex-1 flex flex-col justify-center pt-28 pb-20 px-4 sm:px-6 relative overflow-hidden">
+        <div className="absolute inset-0 bg-grid-subtle opacity-60 pointer-events-none" />
+        <div className="mx-auto w-full max-w-lg relative z-10">
           <div className="rounded-[32px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-10 shadow-xl shadow-slate-200/50 dark:shadow-black/50">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <p className="text-xs uppercase tracking-[0.28em] text-red-600 dark:text-red-400 font-extrabold">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <p className="text-xs uppercase tracking-[0.24em] text-[#991b1b] dark:text-red-400 font-extrabold whitespace-nowrap">
                 GPA Portal Access
               </p>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] font-bold">
+              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] font-bold shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setAuthMethod("PASSWORD");
                     setErrorMsg("");
                   }}
-                  className={`px-2.5 py-1 rounded-lg transition ${
+                  className={`px-2.5 py-1 rounded-lg transition whitespace-nowrap ${
                     authMethod === "PASSWORD"
                       ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
                       : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
@@ -130,9 +131,9 @@ export default function LoginPage() {
                     setOtpStep("ENTER_CONTACT");
                     setErrorMsg("");
                   }}
-                  className={`px-2.5 py-1 rounded-lg transition ${
+                  className={`px-2.5 py-1 rounded-lg transition whitespace-nowrap ${
                     authMethod === "OTP"
-                      ? "bg-red-600 text-white shadow-xs"
+                      ? "bg-[#991b1b] text-white shadow-xs"
                       : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
                   }`}
                 >
@@ -195,7 +196,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     autoComplete="current-password"
-                    placeholder="••••••••"
+                    placeholder="Enter your password"
                     className="mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 focus:bg-white dark:focus:bg-slate-900 transition font-medium"
                   />
                 </div>

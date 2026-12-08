@@ -146,19 +146,42 @@ export default function HomePage() {
                 </div>
               </motion.div>
 
-              {/* Right Column: Clean Student Visual matching Image 1 */}
+              {/* Right Column: Editorial Campus Photography Composition */}
               <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
+                initial={{ opacity: 0, scale: 0.97 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.6, delay: 0.1 }}
+                transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
                 className="lg:col-span-6 flex items-center justify-center lg:justify-end"
               >
-                <div className="relative w-full max-w-[540px]">
-                  <img
-                    src="/hero-student-clean.png"
-                    alt="Gyan Prapti Academy Learning Environment"
-                    className="w-full h-auto object-contain drop-shadow-xl select-none transition-transform hover:scale-[1.01]"
-                  />
+                <div className="relative w-full max-w-[560px]">
+                  <div className="rounded-[28px] overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-900/10 dark:shadow-black/50 bg-slate-100 dark:bg-slate-900">
+                    <img
+                      src="/images/hero-campus.jpg"
+                      alt="Students collaborating in a modern academic library at Gyan Prapti Academy"
+                      className="w-full aspect-[16/11] object-cover transition-transform duration-700 hover:scale-[1.02]"
+                    />
+                  </div>
+
+                  {/* Top-Right Editorial Badge */}
+                  <div className="hidden sm:flex items-center gap-2 absolute -top-4 right-4 px-4 py-2 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span>Est. 2018 • 4 Exam Tracks</span>
+                  </div>
+
+                  {/* Bottom-Left Overlapping Info Card */}
+                  <div className="hidden sm:flex items-center gap-3.5 absolute -bottom-5 left-4 sm:left-6 p-3.5 pr-5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-xl">
+                    <div className="w-10 h-10 rounded-xl bg-[#072167] text-white flex items-center justify-center shrink-0">
+                      <ShieldCheck size={20} />
+                    </div>
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        120-Minute CBT Exam Hall
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                        UPSC CSAT • Placement • Defence • Banking
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </motion.div>
 
@@ -300,6 +323,63 @@ export default function HomePage() {
         </section>
 
         {/* ============================================================== */}
+        {/* LEARNING JOURNEY & FACULTY MENTORSHIP (DARK NAVY EDITORIAL BAND) */}
+        {/* ============================================================== */}
+        <LazySection minHeight="360px">
+          <section className="py-16 sm:py-24 bg-[#07162c] text-white relative overflow-hidden">
+            <div className="absolute inset-0 bg-grid-subtle opacity-20 pointer-events-none" />
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative z-10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                {/* Left: Editorial Mentorship Photography */}
+                <div className="lg:col-span-6">
+                  <div className="rounded-[28px] overflow-hidden border border-white/10 shadow-2xl">
+                    <img
+                      src="/images/faculty-mentorship.jpg"
+                      alt="Faculty mentoring aspirants in a modern seminar room"
+                      className="w-full aspect-[16/11] object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                </div>
+
+                {/* Right: Structured 4-Step Learning Progression */}
+                <div className="lg:col-span-6 space-y-6">
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-[0.24em] text-rose-400">
+                      Academic Architecture
+                    </span>
+                    <h2 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight text-white leading-tight">
+                      A Structured Path from Concept to Exam Readiness
+                    </h2>
+                    <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
+                      Every track at Gyan Prapti Academy pairs faculty-led instruction with realistic timed assessment and topic-level diagnostics.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    {[
+                      { num: "01", title: "Select Your Exam Track", desc: "Focused tracks for UPSC CSAT, Placement Prep, Defence, and Banking." },
+                      { num: "02", title: "Master Core Concepts", desc: "Structured video lectures, formula sheets, and technical language guides." },
+                      { num: "03", title: "Simulate Real CBT Halls", desc: "Timed tests with sectional navigation, marking rules, and review flags." },
+                      { num: "04", title: "Track Your Progress", desc: "Role-based student dashboards with score history and accuracy breakdown." },
+                    ].map((step) => (
+                      <div
+                        key={step.num}
+                        className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
+                      >
+                        <div className="text-xs font-mono font-bold text-rose-400 mb-1.5">{step.num}</div>
+                        <h3 className="text-sm font-extrabold text-white">{step.title}</h3>
+                        <p className="text-xs text-slate-300 mt-1 leading-relaxed">{step.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </LazySection>
+
+        {/* ============================================================== */}
         {/* PLATFORM OVERVIEW & LIVE CBT DEMO SECTION */}
         {/* ============================================================== */}
         <LazySection minHeight="240px">
@@ -327,7 +407,7 @@ export default function HomePage() {
                     {/* Top Pill Tag */}
                     <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 dark:bg-red-950/40 border border-rose-200 dark:border-red-500/35 text-red-700 dark:text-red-400 text-xs font-black uppercase tracking-wider shadow-xs">
                       <ShieldCheck size={14} className="text-red-600 dark:text-red-400" />
-                      <span>EXAM HALL SIMULATOR (LIKE TESTBOOK)</span>
+                      <span>PROCTORED CBT EXAM SIMULATOR</span>
                     </div>
 
                     {/* Main Headline */}
@@ -476,24 +556,6 @@ export default function HomePage() {
 
                   {/* Right Column: Visual CBT Mockup in Light Red & White */}
                   <div className="lg:col-span-6 relative">
-                    {/* Mounted 3D AI Webcam at Top */}
-                    <div className="absolute -top-7 right-10 sm:right-16 z-20 pointer-events-none">
-                      <img
-                        src="/cbt-webcam-clean.png"
-                        alt="AI Proctored Camera"
-                        className="w-16 sm:w-20 h-auto object-contain drop-shadow-[0_10px_20px_rgba(239,68,68,0.3)]"
-                      />
-                    </div>
-
-                    {/* 3D MCQ Checklist Clipboard at Bottom-Right */}
-                    <div className="absolute -bottom-8 -right-4 sm:-right-8 z-20 pointer-events-none">
-                      <img
-                        src="/cbt-clipboard-clean.png"
-                        alt="MCQ Checklist"
-                        className="w-24 sm:w-28 h-auto object-contain drop-shadow-2xl hover:scale-105 transition-transform"
-                      />
-                    </div>
-
                     {/* Main CBT Exam Simulator Container (White & Red Theme) */}
                     <div className="rounded-2xl bg-white dark:bg-[#09101d] border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xl shadow-rose-950/10 dark:shadow-black/60 space-y-4 relative z-10">
                       
@@ -641,102 +703,55 @@ export default function HomePage() {
           <FaqSection />
         </LazySection>
 
-        {/* Call to Action Banner (Matching Reference Image 1 Exactly) */}
+        {/* Final Call to Action Section (Editorial Split Card) */}
         <LazySection minHeight="320px">
-          <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 bg-slate-50/50 dark:bg-slate-950/60 transition-colors duration-200 relative overflow-hidden">
+          <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 bg-[#faf7f2] dark:bg-slate-950 transition-colors duration-200">
             <div className="max-w-7xl mx-auto">
-              <div className="relative rounded-[36px] bg-gradient-to-b from-[#f0f6ff] via-white to-[#e8f2fe] dark:from-[#091322] dark:via-[#070e1a] dark:to-[#0a1628] border border-blue-100/80 dark:border-blue-900/40 p-8 sm:p-12 lg:p-14 overflow-hidden shadow-2xl shadow-blue-900/5 dark:shadow-black/60">
-                
-                {/* Subtle Ambient Background Light Arcs & Wave Accents */}
-                <div className="absolute -top-24 -left-24 w-96 h-96 bg-blue-400/15 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-                
-                {/* Bottom Organic Blue Waves */}
-                <div className="absolute -bottom-10 left-0 right-0 h-28 bg-gradient-to-t from-blue-500/15 via-blue-500/5 to-transparent rounded-full blur-2xl pointer-events-none" />
-
-                {/* Fine Architectural Grid */}
-                <div className="absolute inset-0 bg-grid-subtle opacity-50 pointer-events-none" />
-
-                {/* Left 3D Illustration: Graduation Cap + Stack of Books + Pen Holder */}
-                <div className="absolute left-4 lg:left-8 bottom-0 w-52 lg:w-64 h-auto pointer-events-none select-none z-10 hidden xl:block">
-                  <img
-                    src="/cta-illustration-left.png"
-                    alt="Study Stack with Graduation Cap"
-                    className="w-full h-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.12)] transition-transform duration-500 hover:scale-105"
-                    loading="lazy"
-                  />
-                </div>
-
-                {/* Right 3D Illustration: Target Dartboard + Podium + Plant + Lightbulb */}
-                <div className="absolute right-4 lg:right-8 bottom-0 w-52 lg:w-64 h-auto pointer-events-none select-none z-10 hidden xl:block">
-                  <img
-                    src="/cta-illustration-right.png"
-                    alt="Exam Target Goal & Inspiration"
-                    className="w-full h-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.12)] transition-transform duration-500 hover:scale-105"
-                    loading="lazy"
-                  />
-                </div>
-
-                {/* Center Content Area */}
-                <div className="max-w-3xl mx-auto text-center relative z-20 space-y-6">
-                  {/* Top Rocket Pill Badge */}
-                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-100/80 dark:bg-blue-950/60 border border-blue-200/90 dark:border-blue-800/60 text-slate-800 dark:text-blue-200 text-xs font-black uppercase tracking-wider shadow-2xs">
-                    <Rocket size={14} className="text-rose-500 fill-rose-500" />
-                    <span>START YOUR TRANSFORMATION TODAY</span>
+              <div className="rounded-[32px] bg-[#07162c] text-white border border-slate-800 overflow-hidden shadow-2xl grid grid-cols-1 lg:grid-cols-12 items-center">
+                <div className="lg:col-span-7 p-8 sm:p-12 lg:p-14 space-y-6">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-rose-300 text-xs font-extrabold uppercase tracking-wider">
+                    <Rocket size={14} className="text-rose-400" />
+                    <span>Begin Your Preparation</span>
                   </div>
 
-                  {/* Main Headline with Highlighted 'Competitive Exam?' */}
-                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.15]">
-                    Ready to Crack Your{" "}
-                    <br className="hidden sm:inline" />
-                    Next{" "}
-                    <span className="relative inline-block text-blue-600 dark:text-blue-400">
-                      Competitive Exam?
-                      <svg
-                        className="absolute -bottom-1.5 left-0 w-full h-2.5 text-blue-500/80 pointer-events-none"
-                        viewBox="0 0 100 12"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          d="M2 9C30 3 70 3 98 9"
-                          stroke="currentColor"
-                          strokeWidth="3.5"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </span>
+                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-[1.14]">
+                    Ready for Your Next{" "}
+                    <span className="text-rose-400">Competitive Exam?</span>
                   </h2>
 
-                  {/* Subtitle Description */}
-                  <p className="text-slate-600 dark:text-slate-300 max-w-xl mx-auto text-sm sm:text-base font-medium leading-relaxed">
-                    Join thousands of aspirants preparing with <span className="text-[#072167] font-semibold">Gyan</span> <span className="text-[#991b1b] font-semibold">Prapti Academy</span>’s official lectures,
-                    test series, and personalized performance tracking.
+                  <p className="text-slate-300 max-w-xl text-sm sm:text-base leading-relaxed">
+                    Create your student account to access curated courses, downloadable study materials, and timed CBT mock tests from{" "}
+                    <span className="font-semibold text-white">Gyan Prapti Academy</span>.
                   </p>
 
-                  {/* Dual Call-to-Action Pill Buttons */}
-                  <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
-                    {/* Primary Red Button */}
+                  <div className="flex flex-wrap items-center gap-4 pt-2">
                     <Link
                       href="/register"
-                      className="inline-flex items-center gap-2.5 px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-black text-sm shadow-xl shadow-red-600/35 hover:scale-105 active:scale-95 transition-all"
+                      className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#991b1b] hover:bg-[#b91c1c] text-white font-bold text-sm shadow-lg transition-all"
                     >
-                      <UserPlus size={16} strokeWidth={2.5} />
-                      <span>Create Free Student Account</span>
-                      <ArrowRight size={16} strokeWidth={2.5} />
+                      <UserPlus size={16} />
+                      <span>Create Student Account</span>
+                      <ArrowRight size={16} />
                     </Link>
 
-                    {/* Secondary White Button */}
                     <Link
                       href="/login"
-                      className="inline-flex items-center gap-2.5 px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-sm shadow-md hover:border-slate-400 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:scale-105 active:scale-95 transition-all"
+                      className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm transition-all"
                     >
                       <span>Sign In to Dashboard</span>
-                      <ArrowRight size={16} strokeWidth={2.5} />
+                      <ArrowRight size={16} />
                     </Link>
                   </div>
                 </div>
 
+                <div className="lg:col-span-5 h-full min-h-[260px] lg:min-h-[380px]">
+                  <img
+                    src="/images/study-focus.jpg"
+                    alt="Focused study workspace with notebooks and laptop"
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                </div>
               </div>
             </div>
           </section>

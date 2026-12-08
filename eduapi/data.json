@@ -2053,6 +2053,46 @@
   ],
   "auditLogs": [
     {
+      "id": "aud_1796736000257_6alc",
+      "action": "AUTH_LOGOUT",
+      "actorId": "usr_1796735999982",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "User qa_student_1796735999943@example.com signed out",
+      "status": "success",
+      "timestamp": "2026-12-08T13:20:00.257Z"
+    },
+    {
+      "id": "aud_1796736000229_1zuf",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "usr_1796735999982",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "User qa_student_1796735999943@example.com signed in",
+      "status": "success",
+      "timestamp": "2026-12-08T13:20:00.229Z"
+    },
+    {
+      "id": "aud_1796736000161_dxxu",
+      "action": "AUTH_LOGIN_FAILED",
+      "actorId": "qa_student_1796735999943@example.com",
+      "actorRole": "anonymous",
+      "targetId": null,
+      "details": "Invalid email or password",
+      "status": "failed",
+      "timestamp": "2026-12-08T13:20:00.161Z"
+    },
+    {
+      "id": "aud_1796736000069_4fpr",
+      "action": "AUTH_REGISTER",
+      "actorId": "usr_1796735999982",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "New student registered: qa_student_1796735999943@example.com",
+      "status": "success",
+      "timestamp": "2026-12-08T13:20:00.069Z"
+    },
+    {
       "id": "aud_1796715229702_ekxt",
       "action": "AUTH_LOGOUT",
       "actorId": "usr_1796715228945",

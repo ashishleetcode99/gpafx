@@ -448,7 +448,8 @@ export default function TeacherDashboard() {
       {/* ════════ OVERVIEW ════════ */}
       {tab === "overview" && (<div className="space-y-6">
           {/* Header Banner */}
-          <div className="rounded-2xl bg-gradient-to-br from-emerald-900 via-slate-900 to-slate-800 text-white p-6 md:p-8 relative overflow-hidden">
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-900 text-white p-6 md:p-8 relative overflow-hidden border border-slate-800 shadow-lg">
+            <div className="absolute inset-0 bg-grid-subtle opacity-20 pointer-events-none"/>
             <div className="absolute top-0 right-0 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl -translate-y-1/4 translate-x-1/4 pointer-events-none"/>
             <div className="flex items-center gap-4 relative z-10">
               <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-br from-emerald-600 to-slate-800 flex items-center justify-center font-black text-xl shadow-lg border-2 border-white/20 shrink-0">
@@ -482,9 +483,9 @@ export default function TeacherDashboard() {
                 { label: "Videos Assigned", value: videos.length, sub: "YouTube lectures", icon: <Video size={16} className="text-blue-500"/>, border: "border-l-blue-500" },
                 { label: "Total Submissions", value: totalSubmissions, sub: "Test attempts received", icon: <Users size={16} className="text-purple-500"/>, border: "border-l-purple-500" },
                 { label: "Violations Flagged", value: totalViolations, sub: "Tab-switch alerts", icon: <ShieldAlert size={16} className="text-red-500"/>, border: "border-l-red-500" },
-            ].map((s, i) => (<div key={i} className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 border-l-4 ${s.border} p-4 shadow-sm`}>
+            ].map((s, i) => (<div key={i} className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 border-l-4 ${s.border} p-4 shadow-xs hover:shadow-md transition-all`}>
                 <div className="flex items-center justify-between mb-2">{s.icon}<span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{s.label}</span></div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white">{s.value}</div>
+                <div className="text-2xl font-mono font-black text-slate-900 dark:text-white">{s.value}</div>
                 <div className="text-[11px] font-semibold text-slate-500 mt-0.5">{s.sub}</div>
               </div>))}
           </div>

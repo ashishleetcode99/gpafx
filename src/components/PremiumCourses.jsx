@@ -20,7 +20,7 @@ export default function PremiumCourses() {
             View all courses →
           </a>
         </div>
-        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {featuredCourses.map((course) => (<CourseCard key={course.id} course={course}/>))}
         </div>
       </div>

@@ -290,7 +290,7 @@ export default function AboutPage() {
               A group of progressive educators founded{" "}
               <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
               <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
-              in 2018 after realizing the demand for a educational institution that gave character development and holistic learning first priority.{" "}
+              in 2018 after realizing the demand for an educational institution that gave character development and holistic learning first priority.{" "}
               <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
               <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
               grew steadily over time and earned a reputation for both its innovative instructional strategies and outstanding academic performance. The institution extended its facilities and course offerings in response to rising demand for its programs.
@@ -305,10 +305,10 @@ export default function AboutPage() {
               Our Background
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              The academy might put a strong emphasis on social, moral, and intellectual growth through holistic education. It might place a higher priority on advanced instructional strategies, student-centered learning, and real-world knowledge application.{" "}
+              The academy places a strong emphasis on social, moral, and intellectual growth through holistic education, prioritizing structured instructional strategies, student-centered learning, and real-world knowledge application.{" "}
               <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
               <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
-              will hire professionals who are committed to giving students an outstanding education and support services. Experts in their disciplines, faculty members are dedicated to creating a supportive and dynamic learning environment. It might grant access to materials like e-books and textbooks.
+              brings together dedicated educators committed to providing comprehensive academic guidance, support services, and curated digital textbooks and study materials.
             </p>
           </div>
         </div>
@@ -402,7 +402,7 @@ export default function AboutPage() {
               LEARNING ADVANTAGE
             </span>
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-              Why 45,000+ Aspirants Trust <span className="text-[#1d4ed8]">Gyan</span> <span className="text-[#b91c1c]">Prapti Academy</span>
+              Why 45,000+ Aspirants Trust <span className="text-[#60a5fa]">Gyan</span> <span className="text-[#f87171]">Prapti Academy</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
               Purpose-engineered exam hall simulation, YouTube topic masterclasses, and verified shortcuts designed to maximize your rank in TCS &amp; NTA conducted examinations.

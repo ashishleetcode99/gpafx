@@ -160,7 +160,8 @@ export default function StudentDashboard() {
       {/* ════════ OVERVIEW TAB ════════ */}
       {tab === "overview" && (<div className="space-y-6">
           {/* Welcome Hero */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#00154D] via-slate-900 to-slate-800 text-white p-6 md:p-8 relative overflow-hidden">
+          <div className="rounded-2xl bg-gradient-to-br from-[#07162c] via-slate-900 to-slate-900 text-white p-6 md:p-8 relative overflow-hidden border border-slate-800 shadow-lg">
+            <div className="absolute inset-0 bg-grid-subtle opacity-20 pointer-events-none"/>
             <div className="absolute top-0 right-0 w-64 h-64 bg-red-600/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none"/>
             <div className="flex items-center gap-4 relative z-10">
               <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-br from-red-600 to-[#00154D] flex items-center justify-center font-black text-xl shadow-lg border-2 border-white/20 shrink-0">
@@ -203,10 +204,7 @@ export default function StudentDashboard() {
             <div className="rounded-2xl border border-red-200/80 dark:border-red-900/40 bg-gradient-to-r from-red-50/60 via-white to-amber-50/40 dark:from-red-950/20 dark:via-slate-900 dark:to-amber-950/20 p-4 sm:p-5 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-600"></span>
-                  </span>
+                  <span className="inline-flex rounded-full h-2 w-2 bg-red-600" />
                   <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                     <Megaphone size={14} className="text-red-600" />
                     Faculty &amp; Exam Live Alerts ({studentNotifs.length})

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import CategoryCard from "@/components/CategoryCard";
+import { StaggerGrid, StaggerItem } from "@/components/MotionPrimitives";
 import { getExamCategories, defaultExamCategories } from "@/utils/content-store";
 
 export default function ExamCategories() {
@@ -57,11 +58,13 @@ export default function ExamCategories() {
         </div>
 
         {/* 4 Cards Grid */}
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <StaggerGrid className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {examCategories.map((category) => (
-            <CategoryCard key={category.label} {...category} />
+            <StaggerItem key={category.label}>
+              <CategoryCard {...category} />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       </div>
     </section>
   );

@@ -373,7 +373,7 @@ export default function TeacherDashboard() {
             const res = await toggleMockTestResults(testId, nextReleased);
             if (res.success) {
                 setTests(prev => prev.map(t => t.id === testId ? { ...t, resultsReleased: nextReleased, holdResults: !nextReleased } : t));
-                alert(nextReleased ? "🎉 Results successfully RELEASED to candidates!" : "🔒 Results HELD. Hidden from candidates until released.");
+                alert(nextReleased ? "Results successfully released to candidates." : "Results held and hidden from candidates until released.");
             }
         } finally {
             setReleasingResults(false);

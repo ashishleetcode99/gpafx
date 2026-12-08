@@ -428,7 +428,7 @@ export async function updateEnrollmentStatus(enrollmentId, status, notes = "", v
 const DEFAULT_NOTIFICATIONS = [
   {
     id: "notif_1",
-    title: "🔴 Live Masterclass Today at 5:00 PM",
+    title: "Live Masterclass Today at 5:00 PM",
     message: "Dr. Rajesh Kumar will conduct an exclusive live session on 'Vedic Maths & Speed Syllogism Shortcuts' for CSAT & Banking Aspirants.",
     category: "classes",
     targetAudience: "all",

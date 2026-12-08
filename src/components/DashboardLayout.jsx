@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, getStoredToken } from "@/context/AuthContext";
 import DashboardSidebar from "@/components/DashboardSidebar";
+import { PageTransition } from "@/components/MotionPrimitives";
 
 function roleHome(role) {
   return role === "admin"
@@ -44,7 +45,7 @@ export default function DashboardLayout({ children, requiredRole }) {
     <div className="flex flex-col md:flex-row min-h-screen md:h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-x-hidden md:overflow-hidden transition-colors duration-200">
       <DashboardSidebar />
       <main className="flex-1 w-full overflow-y-auto p-4 sm:p-6 md:p-8">
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
     </div>
   );

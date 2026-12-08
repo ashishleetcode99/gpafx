@@ -82,6 +82,8 @@ export default function HomePage() {
         {/* HERO & SPOTLIGHT SECTION (MATCHING USER REFERENCE DESIGN EXACTLY) */}
         {/* ============================================================== */}
         <section className="relative pt-24 sm:pt-28 pb-14 sm:pb-20 bg-gradient-to-b from-[#f8fafc] via-white to-[#f8fafc] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 transition-colors duration-200 overflow-hidden">
+          {/* Fine Architectural Grid Texture */}
+          <div className="absolute inset-0 bg-grid-subtle opacity-60 pointer-events-none" />
           {/* Subtle Ambient Light Gradients */}
           <div className="absolute top-0 right-1/4 w-[480px] h-[480px] bg-red-500/5 dark:bg-red-500/10 rounded-full blur-[140px] pointer-events-none" />
           <div className="absolute bottom-20 left-10 w-[400px] h-[400px] bg-blue-500/5 dark:bg-blue-500/10 rounded-full blur-[140px] pointer-events-none" />
@@ -92,9 +94,9 @@ export default function HomePage() {
               
               {/* Left Column: Hero Content */}
               <motion.div
-                initial={{ opacity: 0, y: 15 }}
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 className="lg:col-span-6 text-center lg:text-left pt-4 lg:pt-0"
               >
                 {/* Pill Badge */}
@@ -124,10 +126,10 @@ export default function HomePage() {
                   {/* Primary CTA */}
                   <Link
                     href="/mock-tests"
-                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-[#991b1b] to-[#b91c1c] hover:from-[#7f1d1d] hover:to-[#991b1b] text-white font-bold text-sm shadow-lg shadow-red-900/20 hover:shadow-red-900/35 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                    className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-[#991b1b] to-[#b91c1c] hover:from-[#7f1d1d] hover:to-[#991b1b] text-white font-bold text-sm shadow-lg shadow-red-900/20 hover:shadow-red-900/35 hover:scale-[1.02] active:scale-[0.98] transition-all"
                   >
                     <span>Start Test</span>
-                    <ArrowRight size={16} />
+                    <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
                   </Link>
 
                   {/* Secondary CTA (Watch Video Modal) */}
@@ -652,8 +654,11 @@ export default function HomePage() {
                 {/* Bottom Organic Blue Waves */}
                 <div className="absolute -bottom-10 left-0 right-0 h-28 bg-gradient-to-t from-blue-500/15 via-blue-500/5 to-transparent rounded-full blur-2xl pointer-events-none" />
 
+                {/* Fine Architectural Grid */}
+                <div className="absolute inset-0 bg-grid-subtle opacity-50 pointer-events-none" />
+
                 {/* Left 3D Illustration: Graduation Cap + Stack of Books + Pen Holder */}
-                <div className="absolute left-[-15px] sm:left-4 lg:left-8 bottom-[-10px] sm:bottom-0 w-44 sm:w-60 lg:w-72 h-auto pointer-events-none select-none z-10 hidden md:block">
+                <div className="absolute left-4 lg:left-8 bottom-0 w-52 lg:w-64 h-auto pointer-events-none select-none z-10 hidden xl:block">
                   <img
                     src="/cta-illustration-left.png"
                     alt="Study Stack with Graduation Cap"
@@ -663,7 +668,7 @@ export default function HomePage() {
                 </div>
 
                 {/* Right 3D Illustration: Target Dartboard + Podium + Plant + Lightbulb */}
-                <div className="absolute right-[-15px] sm:right-4 lg:right-8 bottom-[-10px] sm:bottom-0 w-44 sm:w-60 lg:w-72 h-auto pointer-events-none select-none z-10 hidden md:block">
+                <div className="absolute right-4 lg:right-8 bottom-0 w-52 lg:w-64 h-auto pointer-events-none select-none z-10 hidden xl:block">
                   <img
                     src="/cta-illustration-right.png"
                     alt="Exam Target Goal & Inspiration"

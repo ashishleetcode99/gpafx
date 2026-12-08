@@ -141,16 +141,36 @@ export default function AboutPage() {
             </div>
 
             {/* ------------------------------------------------------------ */}
-            {/* Center Column: Inspiring Student Visual with Badges (3 Columns) */}
+            {/* Center Column: Academy Identity Card (3 Columns) */}
             {/* ------------------------------------------------------------ */}
             <div className="lg:col-span-3 flex items-center justify-center relative">
-              <div className="relative w-full max-w-[280px] select-none pointer-events-none group">
-                <img
-                  src="/about-student-art.png"
-                  alt="Gyan Prapti Academy Student - Your Govt. Job Starts Here"
-                  className="w-full h-auto object-contain drop-shadow-xl transition-transform duration-500 hover:scale-105"
-                  loading="lazy"
-                />
+              <div className="w-full max-w-[290px] rounded-[32px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 shadow-xl shadow-slate-200/40 dark:shadow-black/50 text-center space-y-4">
+                <div className="w-20 h-20 mx-auto rounded-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1.5 shadow-sm">
+                  <img
+                    src="/gpa-logo-clean.png"
+                    alt="Gyan Prapti Academy Emblem"
+                    className="w-full h-full object-contain rounded-full"
+                  />
+                </div>
+                <div>
+                  <div className="text-lg font-black tracking-tight">
+                    <span className="text-[#072167]">Gyan</span>{" "}
+                    <span className="text-[#991b1b]">Prapti Academy</span>
+                  </div>
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                    Growing Your Dreams With Us
+                  </p>
+                </div>
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-left">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                    <div className="text-xs font-black text-slate-900 dark:text-white">Est. 2018</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Founded</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                    <div className="text-xs font-black text-slate-900 dark:text-white">4 Tracks</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Exam Paths</div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -198,24 +218,31 @@ export default function AboutPage() {
         </div>
 
         {/* ============================================================== */}
-        {/* BOTTOM STATS STRIP WITH WATERMARK GRAPHICS MATCHING IMAGE 2 */}
+        {/* BOTTOM STATS STRIP (NATIVE KPI CARDS) */}
         {/* ============================================================== */}
-        <div className="rounded-[32px] bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800/80 p-3 sm:p-4 shadow-xl shadow-slate-200/30 dark:shadow-black/30 backdrop-blur-md mb-16">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {statCards.map((card, idx) => (
+        <div className="mb-16 grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {statCards.map((card, idx) => {
+            const StatIcons = [Users2, FileCheck, Video, Award];
+            const StatIcon = StatIcons[idx] || Award;
+            return (
               <div
                 key={idx}
-                className="rounded-2xl overflow-hidden border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 bg-white dark:bg-slate-900"
+                className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4"
               >
-                <img
-                  src={card.src}
-                  alt={card.alt}
-                  className="w-full h-auto object-cover select-none"
-                  loading="lazy"
-                />
+                <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200/70 dark:border-rose-900/50 text-[#991b1b] dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <StatIcon size={20} />
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                    {card.number}
+                  </div>
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                    {card.label}
+                  </div>
+                </div>
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
         {/* ============================================================== */}

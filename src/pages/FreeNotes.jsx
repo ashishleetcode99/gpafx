@@ -74,31 +74,11 @@ export default function FreeNotesPage({ defaultSubject }) {
         {/* ============================================================== */}
         {/* HERO BANNER MATCHING USER REFERENCE IMAGE EXACTLY */}
         {/* ============================================================== */}
-        <div className="relative rounded-[36px] bg-gradient-to-b from-[#fff5f6] via-white to-[#feeef1] dark:from-[#1b0d14] dark:via-[#13090e] dark:to-[#1a0a13] border border-rose-200/70 dark:border-rose-900/40 p-8 sm:p-12 lg:p-16 mb-10 overflow-hidden shadow-xl shadow-rose-950/5 dark:shadow-black/50">
-          
-          {/* Subtle Pink Ambient Lighting Halos */}
+        <div className="relative rounded-[32px] bg-gradient-to-b from-[#fff5f6] via-white to-[#feeef1] dark:from-[#1b0d14] dark:via-[#13090e] dark:to-[#1a0a13] border border-rose-200/70 dark:border-rose-900/40 p-8 sm:p-12 lg:p-14 mb-10 overflow-hidden shadow-xl shadow-rose-950/5 dark:shadow-black/50">
+          {/* Fine Architectural Grid & Subtle Ambient Lighting */}
+          <div className="absolute inset-0 bg-grid-subtle opacity-60 pointer-events-none" />
           <div className="absolute -top-20 -left-20 w-80 h-80 bg-rose-400/15 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-20 -right-20 w-80 h-80 bg-red-500/15 rounded-full blur-3xl pointer-events-none" />
-
-          {/* Left 3D Illustration: Revision Notes + PDF + 3D Graduation Cap on Books Stack */}
-          <div className="absolute left-[-10px] sm:left-4 lg:left-8 bottom-[-10px] sm:bottom-0 w-44 sm:w-60 lg:w-76 h-auto pointer-events-none select-none z-10 hidden md:block">
-            <img
-              src="/freenotes-art-left.png"
-              alt="Revision Notes & Formula Sheets"
-              className="w-full h-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.12)] transition-transform duration-500 hover:scale-105"
-              loading="lazy"
-            />
-          </div>
-
-          {/* Right 3D Illustration: Laptop Video Player + Idea Bulb + Checklist */}
-          <div className="absolute right-[-10px] sm:right-4 lg:right-8 bottom-[-10px] sm:bottom-0 w-44 sm:w-60 lg:w-80 h-auto pointer-events-none select-none z-10 hidden md:block">
-            <img
-              src="/freenotes-art-right.png"
-              alt="Official Video Lectures & Topic Checklist"
-              className="w-full h-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.12)] transition-transform duration-500 hover:scale-105"
-              loading="lazy"
-            />
-          </div>
 
           {/* Center Banner Content Area */}
           <div className="max-w-2xl mx-auto text-center relative z-20 space-y-5">

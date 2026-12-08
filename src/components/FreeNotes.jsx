@@ -45,7 +45,7 @@ export default function FreeNotes() {
             return (<div key={note.id || note.title} className="rounded-[32px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xl shadow-slate-200/40 dark:shadow-black/40 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:border-red-300 dark:hover:border-red-500/40 group">
                 <div>
                   {/* YouTube Thumbnail Header */}
-                  {note.thumbnailUrl ? (<div onClick={() => handlePlayVideo(note)} className="relative aspect-video w-full overflow-hidden bg-slate-900 cursor-pointer">
+                  {note.thumbnailUrl ? (<button type="button" onClick={() => handlePlayVideo(note)} aria-label={`Play ${note.title}`} className="relative aspect-video w-full overflow-hidden bg-slate-900 cursor-pointer block text-left">
                       <img src={note.thumbnailUrl} alt={note.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"/>
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-center justify-center">
                         <div className="w-12 h-12 rounded-full bg-red-600 text-white flex items-center justify-center shadow-xl shadow-red-600/50 transform group-hover:scale-110 transition-all duration-300">
@@ -61,7 +61,7 @@ export default function FreeNotes() {
                           {note.badge || "VIDEO"}
                         </span>
                       </div>
-                    </div>) : (<div className="p-8 pb-0 flex items-center justify-between">
+                    </button>) : (<div className="p-8 pb-0 flex items-center justify-between">
                       <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center">
                         <FileText size={20} className="text-red-500"/>
                       </div>
@@ -141,7 +141,7 @@ export default function FreeNotes() {
                   <div className="space-y-2">
                     {playingVideo.lectures?.map((lec, idx) => {
                 const isSelected = activeLectureIndex === idx;
-                return (<div key={lec.id} onClick={() => setActiveLectureIndex(idx)} className={`p-2.5 rounded-xl text-xs transition cursor-pointer flex items-center justify-between ${isSelected
+                return (<button key={lec.id} type="button" onClick={() => setActiveLectureIndex(idx)} className={`w-full text-left p-2.5 rounded-xl text-xs transition cursor-pointer flex items-center justify-between ${isSelected
                         ? "bg-red-600/20 border border-red-500 text-white font-bold"
                         : "bg-slate-900 border border-slate-800/80 text-slate-300 hover:border-red-500/50"}`}>
                           <div className="flex items-center gap-2 truncate">
@@ -151,7 +151,7 @@ export default function FreeNotes() {
                             <span className="truncate">{lec.title}</span>
                           </div>
                           <span className="text-[10px] text-slate-500 font-semibold shrink-0 ml-2">{lec.duration}</span>
-                        </div>);
+                        </button>);
             })}
                   </div>
                 </div>

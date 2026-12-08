@@ -182,7 +182,7 @@ export function setMarqueeItems(items) {
 }
 export const defaultExamCategories = [
     {
-        label: "CSAT (UPSC)",
+        label: "UPSC CSAT",
         description: "High-impact CSAT preparation covering Comprehension, Logical Reasoning, and Data Interpretation.",
         path: "/courses?category=csat",
     },
@@ -204,7 +204,7 @@ export const defaultExamCategories = [
 ];
 export function getExamCategories() {
     const stored = readJSON(EXAM_CATEGORIES_KEY);
-    if (!stored || JSON.stringify(stored).toLowerCase().includes("ssc") || JSON.stringify(stored).toLowerCase().includes("railway")) {
+    if (!stored || JSON.stringify(stored).toLowerCase().includes("ssc") || JSON.stringify(stored).toLowerCase().includes("railway") || JSON.stringify(stored).includes("CSAT (UPSC)")) {
         writeJSON(EXAM_CATEGORIES_KEY, defaultExamCategories);
         return defaultExamCategories;
     }

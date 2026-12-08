@@ -15,6 +15,18 @@ export default defineConfig({
       "next/image": path.resolve(__dirname, "./src/compat/next-image.jsx"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom", "react-router-dom"],
+          "three-vendor": ["three", "@react-three/fiber", "@react-three/drei"],
+          "xlsx-vendor": ["xlsx"],
+          "motion-vendor": ["framer-motion"],
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     proxy: {

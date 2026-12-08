@@ -115,9 +115,9 @@ export default function CoursesPage() {
             </div>
 
             {/* Level and Sort Selectors */}
-            <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-              <div className="flex items-center gap-2 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2">
-                <Filter size={14} className="text-slate-400" />
+            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-start md:justify-end">
+              <div className="flex items-center gap-2 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 whitespace-nowrap">
+                <Filter size={14} className="text-slate-400 shrink-0" />
                 <span className="text-slate-500 dark:text-slate-400">Level:</span>
                 <select
                   value={selectedLevel}
@@ -133,8 +133,8 @@ export default function CoursesPage() {
                 </select>
               </div>
 
-              <div className="flex items-center gap-2 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2">
-                <ArrowUpDown size={14} className="text-slate-400" />
+              <div className="flex items-center gap-2 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 whitespace-nowrap">
+                <ArrowUpDown size={14} className="text-slate-400 shrink-0" />
                 <span className="text-slate-500 dark:text-slate-400">Sort:</span>
                 <select
                   value={sortBy}
@@ -163,7 +163,7 @@ export default function CoursesPage() {
           </div>
 
           {/* Category Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto w-full pb-2 no-scrollbar">
+          <div className="flex flex-wrap items-center gap-2 w-full pb-2">
             {categories.map((cat) => (
               <button
                 key={cat}

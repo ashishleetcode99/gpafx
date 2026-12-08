@@ -16,13 +16,22 @@ export default function MockTestsPage() {
     setAllTests(getPublishedTests());
   }, []);
 
-  const categories = ["All", "Quantitative Aptitude", "CSAT", "Placement Preparation", "Defence", "Banking"];
+  const categories = ["All", "UPSC CSAT", "Placement Preparation", "Defence Exams", "Banking Exams"];
+
+  const categoryKeywords = {
+    "UPSC CSAT": ["upsc csat", "csat", "upsc"],
+    "Placement Preparation": ["placement preparation", "placement"],
+    "Defence Exams": ["defence", "nda", "cds", "afcat"],
+    "Banking Exams": ["banking", "sbi", "ibps", "rbi"],
+  };
 
   const filteredTests = allTests.filter((test) => {
+    const subjectAndTitle = `${test.subject || ""} ${test.title || ""}`.toLowerCase();
     const matchesCategory =
       selectedCategory === "All" ||
-      (test.subject || "").toLowerCase().includes(selectedCategory.toLowerCase()) ||
-      (test.title || "").toLowerCase().includes(selectedCategory.toLowerCase());
+      (categoryKeywords[selectedCategory] || [selectedCategory.toLowerCase()]).some((kw) =>
+        subjectAndTitle.includes(kw)
+      );
 
     const matchesSearch =
       (test.title || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -64,7 +73,7 @@ export default function MockTestsPage() {
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 no-scrollbar">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             {categories.map((cat) => (
               <button
                 key={cat}

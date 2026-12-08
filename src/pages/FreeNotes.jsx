@@ -18,31 +18,52 @@ import {
   BarChart3,
   Layers,
   Sparkles,
+  Code2,
 } from "lucide-react";
 
 export default function FreeNotesPage({ defaultSubject }) {
   const [activeVideo, setActiveVideo] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState(defaultSubject || "All");
+  const [selectedSubtopic, setSelectedSubtopic] = useState("All");
 
   const categories = [
     { id: "All", label: "All", icon: null },
-    { id: "Aptitude", label: "Aptitude", icon: BarChart3 },
     { id: "Quantitative Aptitude", label: "Quantitative Aptitude", icon: Calculator },
     { id: "Reasoning Ability", label: "Reasoning Ability", icon: Brain },
+    { id: "Data Interpretation", label: "Data Interpretation", icon: BarChart3 },
     { id: "English Language", label: "English Language", icon: BookOpen },
-    { id: "General Awareness", label: "General Awareness", icon: Globe },
+    { id: "Technical Language", label: "Technical Language", icon: Code2 },
+    { id: "Question Bank", label: "Question Bank", icon: Layers },
   ];
 
+  const subtopicsByCategory = {
+    "Technical Language": ["All", "C", "C++", "Java", "JavaScript", "MySQL", "Python"],
+    "Question Bank": ["All", "UPSC CSAT", "Placement"],
+  };
+
+  const activeSubtopics = subtopicsByCategory[selectedSubject] || [];
+
+  const handleSelectSubject = (subjectId) => {
+    setSelectedSubject(subjectId);
+    setSelectedSubtopic("All");
+  };
+
   const filteredNotes = freeNotes.filter((note) => {
-    const categoryOrSubject = note.subject || note.category || "";
+    const categoryOrSubject = (note.subject || note.category || "").toLowerCase();
     const matchesSubject =
       selectedSubject === "All" ||
-      categoryOrSubject.toLowerCase().includes(selectedSubject.toLowerCase());
+      categoryOrSubject.includes(selectedSubject.toLowerCase()) ||
+      (selectedSubject === "Reasoning Ability" && categoryOrSubject.includes("reasoning"));
+    const matchesSubtopic =
+      activeSubtopics.length === 0 ||
+      selectedSubtopic === "All" ||
+      (note.subtopic || "").toLowerCase() === selectedSubtopic.toLowerCase() ||
+      (note.title || "").toLowerCase().includes(selectedSubtopic.toLowerCase());
     const matchesSearch =
       (note.title || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (note.description || "").toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSubject && matchesSearch;
+    return matchesSubject && matchesSubtopic && matchesSearch;
   });
 
   return (
@@ -141,7 +162,7 @@ export default function FreeNotesPage({ defaultSubject }) {
           </div>
 
           {/* Horizontal Category Pill Filter Buttons with Icons */}
-          <div className="flex items-center gap-2.5 overflow-x-auto w-full pb-2 lg:pb-0 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-2.5 w-full">
             {categories.map((cat) => {
               const isSelected = selectedSubject === cat.id;
               const IconComp = cat.icon;
@@ -149,7 +170,7 @@ export default function FreeNotesPage({ defaultSubject }) {
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setSelectedSubject(cat.id)}
+                  onClick={() => handleSelectSubject(cat.id)}
                   className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black whitespace-nowrap transition-all duration-200 shadow-xs ${
                     isSelected
                       ? "bg-red-600 text-white shadow-md shadow-red-600/35 scale-105"
@@ -169,6 +190,32 @@ export default function FreeNotesPage({ defaultSubject }) {
             })}
           </div>
         </div>
+
+        {/* Subtopic Filter Strip for Technical Language & Question Bank */}
+        {activeSubtopics.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mb-8 -mt-4 px-1">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+              {selectedSubject} Topics:
+            </span>
+            {activeSubtopics.map((sub) => {
+              const isSubSelected = selectedSubtopic === sub;
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => setSelectedSubtopic(sub)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    isSubSelected
+                      ? "bg-[#072167] text-white shadow-sm"
+                      : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-[#072167] dark:hover:border-blue-400"
+                  }`}
+                >
+                  {sub}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* ============================================================== */}
         {/* NOTES & VIDEO PLAYLISTS GRID */}

@@ -150,7 +150,7 @@ export default function NotificationBell() {
 
       {/* Popover Dropdown (MNC-Grade Enterprise Architecture) */}
       {isOpen && (
-        <div className="absolute right-0 sm:right-auto sm:-left-36 md:-left-56 mt-2.5 w-[92vw] sm:w-[420px] max-w-[440px] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
+        <div className="fixed inset-x-3 top-20 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2.5 sm:w-[400px] sm:max-w-[420px] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
           
           {/* Header */}
           <div className="px-5 py-4 bg-gradient-to-r from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-850 dark:to-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">

@@ -13,18 +13,15 @@ const TABS = [
     { id: "students", label: "Students", icon: <Users size={15}/> },
     { id: "videos", label: "Assign Video", icon: <Video size={15}/> },
 ];
-const SECTIONS = ["Quantitative Aptitude", "Reasoning Ability", "English Language", "Data Interpretation", "General Awareness", "Current Affairs"];
-const BATCHES = ["All Students", "CSAT 2026 Batch", "Campus Placement Batch", "Defence NDA/CDS Batch", "Banking Batch (SBI/IBPS)"];
+const STREAMS = ["UPSC CSAT", "Placement Preparation", "Defence Exams", "Banking Exams"];
+const SECTIONS = ["Quantitative Aptitude", "Reasoning Ability", "Data Interpretation", "English Language", "Technical Language"];
+const BATCHES = ["All students", "UPSC CSAT", "Placement Preparation", "Defence Exams", "Banking Exams"];
 const SUBJECTS = [
     "Quantitative Aptitude",
     "Reasoning Ability",
-    "Verbal English",
     "Data Interpretation",
-    "CSAT Paper II",
-    "Campus Placement Preparation",
-    "Banking (SBI / IBPS)",
-    "Defence (NDA / CDS)",
-    "General Studies"
+    "English Language",
+    "Technical Language",
 ];
 const blankQuestion = () => ({
     uid: `q_${Date.now()}_${Math.random()}`,
@@ -69,6 +66,7 @@ export default function TeacherDashboard() {
     // ── Paper Builder state ──
     const [step, setStep] = useState(1);
     const [testTitle, setTestTitle] = useState("");
+    const [testStream, setTestStream] = useState(STREAMS[0]);
     const [testSubject, setTestSubject] = useState(SUBJECTS[0]);
     const [testDuration, setTestDuration] = useState("120");
     const [testBatch, setTestBatch] = useState(BATCHES[0]);
@@ -141,18 +139,21 @@ export default function TeacherDashboard() {
                 explanationHi: q.explanationHi.trim() || undefined,
             };
         });
+        const durationMinutes = Math.max(1, parseInt(testDuration, 10) || 60);
+        const passingPercentage = Math.min(100, Math.max(0, parseInt(passingPct, 10) || 0));
         const newTest = {
             id: `test_${Date.now()}`,
             title: testTitle,
+            stream: testStream,
             subject: testSubject,
-            duration: parseInt(testDuration),
+            duration: durationMinutes,
             totalMarks,
             totalQuestions: questions.length,
-            summary: testSummary || `${questions.length}-question ${testSubject} exam paper. ${testDuration}-minute timed test.`,
+            summary: testSummary || `${questions.length}-question ${testStream} (${testSubject}) exam paper. ${durationMinutes}-minute timed test.`,
             instructions: [
                 "Read all questions carefully before answering.",
                 `Each question carries ${questions[0]?.marks ?? 1} mark(s). Negative marking of ${questions[0]?.negativeMarks ?? 0.25} marks for wrong answers.`,
-                `Passing marks: ${Math.ceil(totalMarks * parseInt(passingPct) / 100)} / ${totalMarks} (${passingPct}%)`,
+                `Passing marks: ${Math.ceil(totalMarks * passingPercentage / 100)} / ${totalMarks} (${passingPercentage}%)`,
                 isProctored ? "CBT Full-screen Proctored Exam: Window takeovers, tab switches and long absences are recorded." : "Standard exam room.",
                 warningAction,
             ],
@@ -310,7 +311,7 @@ export default function TeacherDashboard() {
 
                     return {
                         uid: `q_xl_${Date.now()}_${idx}`,
-                        section: get("UNIT_NAME") || get("TOPIC_NAME") || testSubject || SECTIONS[0],
+                        section: get("TOPIC_NAME") || testSubject || SECTIONS[0],
                         text: qText,
                         optionA: opt1 || "Option A",
                         optionB: opt2 || "Option B",
@@ -340,16 +341,12 @@ export default function TeacherDashboard() {
             alert("No questions to export. Please add or import questions first.");
             return;
         }
-        const exportRows = questions.map((q, idx) => ({
+        const exportRows = questions.map((q) => ({
             QUESTION_TYPE: "SCQ",
             DIFFICULTY_LEVEL: "MEDIUM",
-            CO_MAPPING: `CO${(idx % 5) + 1}`,
-            TAXONOMY_LEVEL: 2.0,
             MAX_MARKS: q.marks,
             NEGATIVE_MARKS: q.negativeMarks,
-            UNIT_NUMBER: 1.0,
-            UNIT_NAME: q.section,
-            TOPIC_NAME: testSubject,
+            TOPIC_NAME: q.section || testSubject,
             TOPIC_ID: 1.0,
             QUESTION: q.text,
             DESCRIPTION: q.explanation || "",
@@ -563,33 +560,51 @@ export default function TeacherDashboard() {
                 <input value={testTitle} onChange={(e) => setTestTitle(e.target.value)} placeholder="e.g. SBI PO Prelims Mock Test 01 — 2026" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:focus:bg-slate-900 transition"/>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Subject / Category *</label>
-                  <select value={testSubject} onChange={(e) => setTestSubject(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                    {SUBJECTS.map((s) => <option key={s}>{s}</option>)}
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Stream *</label>
+                  <select value={testStream} onChange={(e) => setTestStream(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
+                    {STREAMS.map((st) => <option key={st} value={st}>{st}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Duration (minutes) *</label>
-                  <select value={testDuration} onChange={(e) => setTestDuration(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                    {["30", "45", "60", "90", "120", "150", "180"].map((d) => <option key={d} value={d}>{d} minutes</option>)}
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Subject *</label>
+                  <select value={testSubject} onChange={(e) => setTestSubject(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
+                    {SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Duration (minutes — Flexible) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="360"
+                    value={testDuration}
+                    onChange={(e) => setTestDuration(e.target.value)}
+                    placeholder="e.g. 60, 90, 120"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"
+                  />
+                </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Assign to Batch *</label>
                   <select value={testBatch} onChange={(e) => setTestBatch(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                    {BATCHES.map((b) => <option key={b}>{b}</option>)}
+                    {BATCHES.map((b) => <option key={b} value={b}>{b}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Passing Percentage</label>
-                  <select value={passingPct} onChange={(e) => setPassingPct(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                    {["25", "33", "35", "40", "45", "50"].map((p) => <option key={p}>{p}%</option>)}
-                  </select>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Passing Percentage (% — Flexible)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={passingPct}
+                    onChange={(e) => setPassingPct(e.target.value)}
+                    placeholder="e.g. 33, 35, 40"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"
+                  />
                 </div>
               </div>
 
@@ -989,7 +1004,7 @@ export default function TeacherDashboard() {
                           </span>
                         </td>
                         <td className="px-3 py-3">
-                          <Link href={`/mock-tests/${t.id}/take`} target="_blank" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition whitespace-nowrap">
+                          <Link href={`/mock-tests/${t.id}/take`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition whitespace-nowrap">
                             Preview <Eye size={10}/>
                           </Link>
                         </td>

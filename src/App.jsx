@@ -1,34 +1,45 @@
-import React, { useEffect } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { AuthProvider } from "@/context/AuthContext";
 
-// Pages
+// Eager Home for fastest FCP/LCP, lazy-loaded routes for code splitting
 import Home from "@/pages/Home";
-import About from "@/pages/About";
-import Contact from "@/pages/Contact";
-import Courses from "@/pages/Courses";
-import CourseDetailsPage from "@/pages/CourseDetails";
-import CoursePaymentPage from "@/pages/CoursePayment";
-import CourseLearnPage from "@/pages/CourseLearn";
-import FreeNotes from "@/pages/FreeNotes";
-import Careers from "@/pages/Careers";
-import MockTests from "@/pages/MockTests";
-import TakeTestPage from "@/pages/TakeTest";
-import TestResultPage from "@/pages/TestResult";
-import Login from "@/pages/Login";
-import Register from "@/pages/Register";
-import StudentDashboard from "@/pages/StudentDashboard";
-import TeacherDashboard from "@/pages/TeacherDashboard";
-import AdminDashboard from "@/pages/AdminDashboard";
-import ProfileForm from "@/components/ProfileForm";
+const About = lazy(() => import("@/pages/About"));
+const Contact = lazy(() => import("@/pages/Contact"));
+const Courses = lazy(() => import("@/pages/Courses"));
+const CourseDetailsPage = lazy(() => import("@/pages/CourseDetails"));
+const CoursePaymentPage = lazy(() => import("@/pages/CoursePayment"));
+const CourseLearnPage = lazy(() => import("@/pages/CourseLearn"));
+const FreeNotes = lazy(() => import("@/pages/FreeNotes"));
+const Careers = lazy(() => import("@/pages/Careers"));
+const MockTests = lazy(() => import("@/pages/MockTests"));
+const TakeTestPage = lazy(() => import("@/pages/TakeTest"));
+const TestResultPage = lazy(() => import("@/pages/TestResult"));
+const Login = lazy(() => import("@/pages/Login"));
+const Register = lazy(() => import("@/pages/Register"));
+const StudentDashboard = lazy(() => import("@/pages/StudentDashboard"));
+const TeacherDashboard = lazy(() => import("@/pages/TeacherDashboard"));
+const AdminDashboard = lazy(() => import("@/pages/AdminDashboard"));
+const ProfileForm = lazy(() => import("@/components/ProfileForm"));
 
 // Dashboard subpages & Layout
-import DashboardHomePage from "@/pages/DashboardHome";
-import DashboardLayout from "@/components/DashboardLayout";
-import ManageCoursesPage from "@/pages/ManageCourses";
-import CreateCoursePage from "@/pages/CreateCourse";
-import NotFound from "@/pages/NotFound";
+const DashboardHomePage = lazy(() => import("@/pages/DashboardHome"));
+const DashboardLayout = lazy(() => import("@/components/DashboardLayout"));
+const ManageCoursesPage = lazy(() => import("@/pages/ManageCourses"));
+const CreateCoursePage = lazy(() => import("@/pages/CreateCourse"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950" role="status" aria-label="Loading page">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-8 h-8 rounded-full border-3 border-red-600 border-t-transparent animate-spin" />
+        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Loading...</span>
+      </div>
+    </div>
+  );
+}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -82,6 +93,7 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
           <ScrollToTop />
+          <Suspense fallback={<PageLoader />}>
           <Routes>
             {/* Public Pages */}
             <Route path="/" element={<Home />} />
@@ -187,6 +199,7 @@ export default function App() {
             {/* 404 Catch-All */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

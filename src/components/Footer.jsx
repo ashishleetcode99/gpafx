@@ -71,7 +71,7 @@ export default function Footer() {
           <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
         </svg>
       ),
-      href: "https://instagram.com",
+      href: "https://www.instagram.com/gpa_india?fqnt=cWZndmZrYjRjMWd3",
       label: "Instagram",
       hover: "hover:text-pink-500 hover:border-pink-500/40 hover:bg-pink-500/10",
     },
@@ -81,15 +81,19 @@ export default function Footer() {
           <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
         </svg>
       ),
-      href: "https://facebook.com",
+      href: "https://www.facebook.com/share/1DnunC1UHs/",
       label: "Facebook",
       hover: "hover:text-blue-500 hover:border-blue-500/40 hover:bg-blue-500/10",
     },
     {
-      icon: <Send size={13} />,
-      href: "https://t.me",
-      label: "Telegram",
-      hover: "hover:text-sky-400 hover:border-sky-400/40 hover:bg-sky-400/10",
+      icon: (
+        <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+          <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.531.078-1.203.109-1.938-.125-.453-.141-1.031-.328-1.766-.656-3.094-1.344-5.109-4.469-5.266-4.672-.156-.203-1.266-1.688-1.266-3.219s.797-2.281 1.078-2.594c.281-.313.609-.391.813-.391.203 0 .406 0 .578.016.188 0 .438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.016.547-.109.203-.156.344-.313.531-.156.188-.328.422-.469.563-.156.156-.313.328-.141.625.172.297.766 1.266 1.641 2.047 1.125 1 2.078 1.313 2.375 1.469.297.156.469.125.641-.078.172-.203.75-.875.953-1.172.203-.297.406-.25.672-.156.266.094 1.703.813 2 .953.297.156.484.234.563.359.078.125.078.734-.172 1.438z"/>
+        </svg>
+      ),
+      href: "https://whatsapp.com/channel/0029VaLIFjJFcow2efGfPQ27",
+      label: "WhatsApp",
+      hover: "hover:text-emerald-400 hover:border-emerald-400/40 hover:bg-emerald-400/10",
     },
     {
       icon: (
@@ -97,7 +101,7 @@ export default function Footer() {
           <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
         </svg>
       ),
-      href: "https://linkedin.com",
+      href: "https://www.linkedin.com/company/gpa-linkdin/",
       label: "LinkedIn",
       hover: "hover:text-blue-400 hover:border-blue-400/40 hover:bg-blue-400/10",
     },
@@ -114,7 +118,7 @@ export default function Footer() {
   const companyLinks = [
     { label: "About Us", href: "/about", icon: Info },
     { label: "Contact", href: "/contact", icon: Mail },
-    { label: "Careers", href: "/contact", icon: Briefcase },
+    { label: "Careers", href: "/careers", icon: Briefcase },
     { label: "Careers & Jobs", href: "/careers", icon: Bell },
     { label: "Our Mission", href: "/about", icon: Compass },
   ];
@@ -160,10 +164,10 @@ export default function Footer() {
               </div>
               <div>
                 <span className="block text-xl font-black tracking-tight leading-tight">
-                  <span className="text-[#60a5fa]">G</span><span className="text-[#ef4444]">PA</span>
+                  <span className="text-[#1d4ed8]">G</span><span className="text-[#b91c1c]">PA</span>
                 </span>
                 <span className="block text-[11px] font-bold tracking-wide">
-                  <span className="text-[#60a5fa]">Gyan</span> <span className="text-[#ef4444]">Prapti Academy</span>
+                  <span className="text-[#1d4ed8]">Gyan</span> <span className="text-[#b91c1c]">Prapti Academy</span>
                 </span>
               </div>
             </Link>

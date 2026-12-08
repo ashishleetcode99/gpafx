@@ -28,12 +28,12 @@ export default function ExamCategories() {
             <span className="w-6 h-[2px] bg-rose-500" />
           </div>
 
-          {/* Heading with styled 'target' */}
+          {/* Heading with styled 'Target' */}
           <h2 className="mt-3 text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Choose your{" "}
+            Choose Your{" "}
             <span className="relative inline-block">
               <span className="bg-gradient-to-r from-red-600 via-rose-500 to-purple-600 bg-clip-text text-transparent">
-                target
+                Target
               </span>
               <svg
                 className="absolute -bottom-1.5 left-0 w-full h-2 text-rose-500/60 pointer-events-none"
@@ -49,7 +49,7 @@ export default function ExamCategories() {
                 />
               </svg>
             </span>{" "}
-            exam path.
+            Exams Path
           </h2>
           <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-normal">
             Select your goal and access curated syllabus, comprehensive video lectures, topic-wise notes, and full-length simulated CBT mocks.

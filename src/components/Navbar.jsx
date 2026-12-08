@@ -125,8 +125,8 @@ export default function Navbar() {
             />
             <div className="hidden sm:block">
               <span className="block text-base font-black tracking-tight leading-tight">
-                <span className="text-[#072167] dark:text-[#60a5fa]">Gyan</span>{" "}
-                <span className="text-[#dc2626] dark:text-[#ef4444]">Prapti Academy</span>
+                <span className="text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
+                <span className="text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>
               </span>
               <span className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 tracking-wider">
                 Growing Your Dreams With Us...
@@ -159,7 +159,7 @@ export default function Navbar() {
           </nav>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2 sm:gap-3.5">
+          <div className="flex items-center gap-1 sm:gap-3.5 shrink-0">
             {/* Real-time Notification System */}
             <NotificationBell />
 
@@ -196,12 +196,12 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                  className="flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 pl-1.5 pr-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition shadow-xs"
+                  className="flex items-center gap-1.5 sm:gap-2 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 pl-1 pr-2 sm:pl-1.5 sm:pr-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition shadow-xs"
                 >
                   <div className="w-7 h-7 rounded-full bg-gradient-to-br from-red-600 to-[#00154D] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-xs">
                     {user.name ? user.name.slice(0, 2).toUpperCase() : "GP"}
                   </div>
-                  <span className="max-w-[80px] sm:max-w-[120px] truncate">{user.name}</span>
+                  <span className="hidden min-[400px]:inline max-w-[100px] sm:max-w-[120px] truncate">{user.name}</span>
                   <ChevronDown
                     size={13}
                     className={`transition-transform duration-200 ${
@@ -211,7 +211,7 @@ export default function Navbar() {
                 </button>
 
                 {isUserMenuOpen && (
-                  <div className="absolute right-0 mt-3 w-56 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xl z-50">
+                  <div className="fixed inset-x-4 top-20 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-3 sm:w-56 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xl z-50">
                     <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {user.name}
@@ -413,8 +413,8 @@ export default function Navbar() {
               <img src="/gpa-logo-clean.png" alt="Gyan Prapti Academy" className="h-10 w-10 rounded-full object-contain border border-slate-200 dark:border-slate-800" />
               <div>
                 <span className="block text-sm font-black leading-tight">
-                  <span className="text-[#072167] dark:text-[#60a5fa]">Gyan</span>{" "}
-                  <span className="text-[#dc2626] dark:text-[#ef4444]">Prapti Academy</span>
+                  <span className="text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
+                  <span className="text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>
                 </span>
                 <span className="block text-[9px] font-bold text-slate-500 dark:text-slate-400">
                   Growing Your Dreams With Us...

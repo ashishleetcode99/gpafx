@@ -96,13 +96,13 @@ export default function AboutPage() {
               {/* Top Pill Tag matching Reference Image */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-50/90 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-900/60 text-red-600 dark:text-red-400 text-xs font-black uppercase tracking-wider shadow-2xs">
                 <BookOpen size={13} className="text-red-600" />
-                <span>ABOUT <span className="text-[#072167] dark:text-[#60a5fa]">GYAN</span> <span className="text-[#dc2626] dark:text-[#ef4444]">PRAPTI ACADEMY</span></span>
+                <span>ABOUT <span className="text-[#072167] dark:text-[#1d4ed8]">GYAN</span> <span className="text-[#991b1b] dark:text-[#b91c1c]">PRAPTI ACADEMY</span></span>
               </div>
 
               {/* Main Headline with Red Accents matching Image 2 */}
               <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
                 India&apos;s premier edtech portal for{" "}
-                <span className="text-[#dc2626] dark:text-[#ef4444]">
+                <span className="text-[#991b1b] dark:text-[#ef4444]">
                   CSAT, Placement Prep, Defence
                 </span>{" "}
                 &amp; Banking.
@@ -110,8 +110,8 @@ export default function AboutPage() {
 
               {/* Description */}
               <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed font-normal">
-                <span className="font-semibold text-[#072167] dark:text-[#60a5fa]">Gyan</span>{" "}
-                <span className="font-semibold text-[#dc2626] dark:text-[#ef4444]">Prapti Academy</span> combines top faculty coaching, exam-grade CBT proctored
+                <span className="font-semibold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
+                <span className="font-semibold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span> combines top faculty coaching, exam-grade CBT proctored
                 practice, and dedicated YouTube lecture series to deliver an uncompromising
                 preparation standard for every aspirant across India.
               </p>
@@ -215,6 +215,74 @@ export default function AboutPage() {
                 />
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* ============================================================== */}
+        {/* OUR VISION & OUR MISSION SECTION */}
+        {/* ============================================================== */}
+        <div className="mb-16 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="rounded-[28px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-7 sm:p-8 shadow-lg shadow-slate-200/30 dark:shadow-black/40 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-900/60 text-[#072167] dark:text-blue-400 text-[11px] font-black uppercase tracking-wider">
+              <Sparkles size={13} /> Our Vision
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              Our Vision
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              We envision a future where everyone has access to high-quality education and training, irrespective of their background or location. Through our comprehensive learning platforms, personalized learning paths, and cutting-edge technologies, we aim to bridge the skills gap and empower individuals to reach their full potential.
+            </p>
+          </div>
+
+          <div className="rounded-[28px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-7 sm:p-8 shadow-lg shadow-slate-200/30 dark:shadow-black/40 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-900/60 text-[#991b1b] dark:text-rose-400 text-[11px] font-black uppercase tracking-wider">
+              <Target size={13} /> Our Mission
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              Our Mission
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Our mission at <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
+              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span> - GPA is to empower individuals to unlock their full potential by providing innovative and effective solutions for talent development. We believe that everyone has unique abilities and strengths, and by harnessing and maximizing these talents, individuals can achieve exceptional outcomes.
+            </p>
+          </div>
+        </div>
+
+        {/* ============================================================== */}
+        {/* OUR HISTORY & OUR BACKGROUND SECTION */}
+        {/* ============================================================== */}
+        <div className="mb-16 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="rounded-[28px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-7 sm:p-8 shadow-lg shadow-slate-200/30 dark:shadow-black/40 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-900/60 text-amber-700 dark:text-amber-400 text-[11px] font-black uppercase tracking-wider">
+              <Award size={13} /> Est. 2018
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              Our History
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              A group of progressive educators founded{" "}
+              <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
+              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
+              in 2018 after realizing the demand for a educational institution that gave character development and holistic learning first priority.{" "}
+              <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
+              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
+              grew steadily over time and earned a reputation for both its innovative instructional strategies and outstanding academic performance. The institution extended its facilities and course offerings in response to rising demand for its programs.
+            </p>
+          </div>
+
+          <div className="rounded-[28px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-7 sm:p-8 shadow-lg shadow-slate-200/30 dark:shadow-black/40 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 text-[11px] font-black uppercase tracking-wider">
+              <BookOpen size={13} /> Our Background
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              Our Background
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              The academy might put a strong emphasis on social, moral, and intellectual growth through holistic education. It might place a higher priority on advanced instructional strategies, student-centered learning, and real-world knowledge application.{" "}
+              <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
+              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
+              will hire professionals who are committed to giving students an outstanding education and support services. Experts in their disciplines, faculty members are dedicated to creating a supportive and dynamic learning environment. It might grant access to materials like e-books and textbooks.
+            </p>
           </div>
         </div>
 

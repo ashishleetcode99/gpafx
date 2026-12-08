@@ -26,6 +26,69 @@ export default function CareersPage() {
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
   const [formSuccess, setFormSuccess] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [applicantName, setApplicantName] = useState("");
+  const [department, setDepartment] = useState("");
+  const [designation, setDesignation] = useState("");
+  const [campus, setCampus] = useState("");
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [email, setEmail] = useState("");
+  const [resumeUrl, setResumeUrl] = useState("");
+
+  const departments = [
+    "Quantitative Aptitude & Vedic Maths",
+    "Logical & Analytical Reasoning",
+    "UPSC CSAT & Reading Comprehension",
+    "Campus Placement Coding & DSA",
+    "English Language & Verbal Ability",
+    "Banking & Financial Awareness",
+    "Defence & SSB Guidance",
+  ];
+
+  const designations = [
+    "Senior Faculty / Mentor",
+    "Assistant Faculty",
+    "Subject Matter Expert (SME)",
+    "Mock Test & Content Creator",
+    "Academic Counselor",
+  ];
+
+  const campuses = [
+    "Noida Main Campus",
+    "Delhi Mukherjee Nagar Center",
+    "Online Live Studio (Hybrid)",
+    "Remote / Pan India",
+  ];
+
+  const handleNameChange = (e) => {
+    const cleaned = e.target.value.replace(/[^A-Za-z\s]/g, "");
+    setApplicantName(cleaned);
+    if (formError) setFormError("");
+  };
+
+  const handleMobileChange = (e) => {
+    const cleaned = e.target.value.replace(/\D/g, "").slice(0, 10);
+    setMobileNumber(cleaned);
+    if (formError) setFormError("");
+  };
+
+  const handleApplicationSubmit = (e) => {
+    e.preventDefault();
+    if (!applicantName.trim()) {
+      setFormError("Please enter a valid name (only alphabets allowed).");
+      return;
+    }
+    if (!department || !designation || !campus) {
+      setFormError("Please select Department, Designation, and Campus.");
+      return;
+    }
+    if (mobileNumber.length !== 10) {
+      setFormError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    setFormError("");
+    setFormSuccess(true);
+  };
 
   const categories = ["All", "Banking", "Civil Services", "Defence", "Placement", "GPA Faculty"];
 
@@ -162,7 +225,7 @@ export default function CareersPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-sm mb-8 space-y-4">
           <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
             {/* Category pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
+            <div className="flex flex-wrap items-center gap-1.5">
               {categories.map((c) => (
                 <button
                   key={c}
@@ -232,7 +295,7 @@ export default function CareersPage() {
                       href={job.prepLink}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
                     >
-                      <GraduationCap size={14} className="text-red-600" /> Prep Course
+                      <GraduationCap size={14} className="text-red-600" /> {job.category === "GPA Faculty" ? "About GPA" : "Prep Course"}
                     </Link>
 
                     <button
@@ -332,25 +395,107 @@ export default function CareersPage() {
               </div>
             ) : (
               <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setFormSuccess(true);
-                }}
+                onSubmit={handleApplicationSubmit}
                 className="space-y-4"
               >
+                {formError && (
+                  <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-600 dark:text-red-400">
+                    {formError}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                    Full Name *
+                    Name (Special characters are not allowed) *
                   </label>
                   <input
                     required
                     type="text"
-                    placeholder="e.g. Anand Varma"
+                    value={applicantName}
+                    onChange={handleNameChange}
+                    placeholder="Ex. Akshay Kumar (Only alphabets allowed)"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                      Department *
+                    </label>
+                    <select
+                      required
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
+                    >
+                      <option value="">--Select Department--</option>
+                      {departments.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                      Designation *
+                    </label>
+                    <select
+                      required
+                      value={designation}
+                      onChange={(e) => setDesignation(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
+                    >
+                      <option value="">--Select Designation--</option>
+                      {designations.map((des) => (
+                        <option key={des} value={des}>
+                          {des}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                      Campus *
+                    </label>
+                    <select
+                      required
+                      value={campus}
+                      onChange={(e) => setCampus(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
+                    >
+                      <option value="">--Select Campus--</option>
+                      {campuses.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                      Mobile Number (Special characters are not allowed) *
+                    </label>
+                    <input
+                      required
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={mobileNumber}
+                      onChange={handleMobileChange}
+                      placeholder="Enter ten digits (Only digits allowed)"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
                       Email Address *
@@ -358,46 +503,26 @@ export default function CareersPage() {
                     <input
                       required
                       type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
                       placeholder="faculty@email.com"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
                     />
                   </div>
+
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                      Phone Number *
+                      Resume / LinkedIn Link *
                     </label>
                     <input
                       required
-                      type="tel"
-                      placeholder="+91 98765 43210"
+                      type="url"
+                      value={resumeUrl}
+                      onChange={(e) => setResumeUrl(e.target.value)}
+                      placeholder="https://linkedin.com/in/..."
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                    Subject Expertise *
-                  </label>
-                  <select className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
-                    <option>Quantitative Aptitude & Vedic Maths</option>
-                    <option>Logical & Analytical Reasoning</option>
-                    <option>UPSC CSAT Paper-II & Reading Comprehension</option>
-                    <option>Campus Placement Coding & DSA</option>
-                    <option>English Language & Verbal Ability</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
-                    Resume / Portfolio / LinkedIn Link *
-                  </label>
-                  <input
-                    required
-                    type="url"
-                    placeholder="https://linkedin.com/in/... or Google Drive Link"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"
-                  />
                 </div>
 
                 <button

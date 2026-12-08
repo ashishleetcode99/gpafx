@@ -78,7 +78,7 @@ export default function ManageCoursesPage() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <Link href={`/courses/${course.slug}`} target="_blank" className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 transition" title="View live page">
+                <Link href={`/courses/${course.slug}`} target="_blank" rel="noopener noreferrer" className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 transition" title="View live page">
                   <Eye size={15}/>
                 </Link>
                 <button type="button" className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition" title="Edit course">

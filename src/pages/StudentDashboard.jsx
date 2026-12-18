@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { getAttemptHistory, getProfileExtra, touchStreak, hasOpenedResources, markResourcesOpened, } from "@/utils/content-store";
 import { computeTalentIndex } from "@/utils/talentIndex";
-import { fetchEnrollments, fetchMockTests, fetchNotes, fetchNotifications } from "@/api/apiClient";
+import { fetchEnrollments, fetchMockTests, fetchNotes, fetchNotifications, fetchStudentTestHistoryApi } from "@/api/apiClient";
 import { mockCourses, freeNotes } from "@/data/mock-data";
 import { LayoutDashboard, BookOpen, Award, BarChart3, FileText, Play, CheckCircle2, ArrowRight, User, Download, ShieldAlert, Video, Flame, Target, Star, TrendingUp, ChevronRight, Lock, Unlock, Gauge, Trophy, Bell, Megaphone } from "lucide-react";
 const TABS = [
@@ -72,7 +72,13 @@ export default function StudentDashboard() {
             }
             // 3. User attempts & profile
             if (user) {
-                setHistory(getAttemptHistory(user.id));
+                const localHist = getAttemptHistory(user.id);
+                setHistory(localHist);
+                fetchStudentTestHistoryApi(user.email || user.id).then((serverHist) => {
+                    if (Array.isArray(serverHist) && serverHist.length > 0) {
+                        setHistory(serverHist);
+                    }
+                });
                 setExtra(getProfileExtra(user.id));
                 setStreak(touchStreak(user.id));
                 setResourcesOpened(hasOpenedResources(user.id));
@@ -393,8 +399,16 @@ export default function StudentDashboard() {
                       <p className="text-[11px] text-slate-500 mt-0.5">{new Date(h.submittedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-lg font-black text-slate-900 dark:text-white">{h.score}<span className="text-xs text-slate-400">/{h.totalMarks}</span></div>
-                      <div className={`text-[11px] font-bold ${h.accuracy >= 75 ? "text-emerald-600" : h.accuracy >= 50 ? "text-amber-600" : "text-red-600"}`}>{h.accuracy}% accuracy</div>
+                      {(h.resultsReleased === false || h.pendingRelease === true) ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
+                          <Lock size={11} /> Pending Release
+                        </span>
+                      ) : (
+                        <>
+                          <div className="text-lg font-black text-slate-900 dark:text-white">{h.score}<span className="text-xs text-slate-400">/{h.totalMarks}</span></div>
+                          <div className={`text-[11px] font-bold ${h.accuracy >= 75 ? "text-emerald-600" : h.accuracy >= 50 ? "text-amber-600" : "text-red-600"}`}>{h.accuracy}% accuracy</div>
+                        </>
+                      )}
                     </div>
                     <Link href={`/mock-tests/${h.testId}/result`} className="ml-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
                       <ArrowRight size={14}/>

@@ -5,8 +5,9 @@ import { useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CourseCard from "@/components/CourseCard";
-import { mockCourses } from "@/data/mock-data";
-import { Search, Sparkles, BookOpen, Filter, ArrowUpDown, X, Check } from "lucide-react";
+import { getFeaturedCourses } from "@/utils/content-store";
+import { fetchCourses } from "@/api/apiClient";
+import { Search, BookOpen, Filter, ArrowUpDown, X, Check } from "lucide-react";
 
 export default function CoursesPage() {
   const [searchParams] = useSearchParams();
@@ -37,7 +38,25 @@ export default function CoursesPage() {
   const levels = ["All", "BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
   // Filter & sort
-  let filteredCourses = mockCourses.filter((course) => {
+  const [courses, setCourses] = useState(() => getFeaturedCourses());
+
+  useEffect(() => {
+    let active = true;
+    fetchCourses().then((data) => {
+      if (active && Array.isArray(data) && data.length > 0) {
+        setCourses(data);
+      }
+    });
+    const refresh = () => setCourses(getFeaturedCourses());
+    window.addEventListener("gpa-content-updated", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("gpa-content-updated", refresh);
+    };
+  }, []);
+
+  let filteredCourses = courses.filter((course) => {
+    if (course.isPublished === false) return false;
     let matchesCategory = selectedCategory === "All";
     if (!matchesCategory) {
       const sc = selectedCategory.toLowerCase();
@@ -87,7 +106,7 @@ export default function CoursesPage() {
         {/* Header Banner */}
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-extrabold uppercase tracking-widest">
-            <Sparkles size={14} /> Comprehensive Syllabus & Video Masterclasses
+            <BookOpen size={14} /> Comprehensive Syllabus & Video Masterclasses
           </div>
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
             Explore All Exam Courses

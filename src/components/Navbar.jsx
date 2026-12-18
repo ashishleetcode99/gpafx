@@ -125,7 +125,7 @@ export default function Navbar() {
             <div className="flex items-center gap-4 text-slate-300">
               <Link href="/contact" className="hover:text-white transition">Academic Support</Link>
               <span className="text-slate-600">|</span>
-              <a href="https://youtube.com/@gpa-gyanpraptiacademy?si=9syJ0jtoyIvKh_Vz" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">YouTube</a>
+              <a href="https://www.youtube.com/@gpa-gyanpraptiacademy" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">YouTube</a>
               <a href="https://whatsapp.com/channel/0029VaLIFjJFcow2efGfPQ27" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 transition">WhatsApp</a>
             </div>
           </div>
@@ -173,8 +173,8 @@ export default function Navbar() {
 
           {/* Right Action Controls */}
           <div className="flex items-center gap-1 sm:gap-3.5 shrink-0">
-            {/* Real-time Notification System */}
-            <NotificationBell />
+            {/* Real-time Notification System (only for logged-in users) */}
+            {user && <NotificationBell />}
 
             {/* Search Icon Button matching Image 1 */}
             <button
@@ -271,18 +271,26 @@ export default function Navbar() {
               </div>
             ) : (
               <div className="hidden sm:flex items-center gap-2.5">
-                {/* Login Button (Outline Pill) */}
+                {/* Login Button */}
                 <Link
                   href="/login"
-                  className="px-5 py-2 rounded-full border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs sm:text-sm transition-all"
+                  className={`px-5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all active:scale-95 ${
+                    pathname === "/login"
+                      ? "bg-[#991b1b] hover:bg-[#b91c1c] text-white shadow-sm hover:shadow-md"
+                      : "border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
                 >
                   Login
                 </Link>
 
-                {/* Sign Up Button (Solid Crimson Pill) */}
+                {/* Sign Up Button */}
                 <Link
                   href="/register"
-                  className="px-5 py-2 rounded-full bg-[#991b1b] hover:bg-[#b91c1c] text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow-md transition-all active:scale-95"
+                  className={`px-5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all active:scale-95 ${
+                    pathname === "/register"
+                      ? "bg-[#991b1b] hover:bg-[#b91c1c] text-white shadow-sm hover:shadow-md"
+                      : "border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
                 >
                   Sign Up
                 </Link>
@@ -449,14 +457,22 @@ export default function Navbar() {
               <Link
                 href="/login"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center justify-center py-2.5 rounded-full border border-slate-300 text-slate-800 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 transition"
+                className={`flex items-center justify-center py-2.5 rounded-full text-xs font-bold transition ${
+                  pathname === "/login"
+                    ? "bg-[#991b1b] text-white"
+                    : "border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50"
+                }`}
               >
                 Login
               </Link>
               <Link
                 href="/register"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center justify-center py-2.5 rounded-full bg-[#991b1b] text-white text-xs font-bold hover:bg-[#b91c1c] transition"
+                className={`flex items-center justify-center py-2.5 rounded-full text-xs font-bold transition ${
+                  pathname === "/register"
+                    ? "bg-[#991b1b] text-white"
+                    : "border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50"
+                }`}
               >
                 Sign Up
               </Link>

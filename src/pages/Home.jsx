@@ -78,7 +78,12 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-[#b91c1c] selection:text-white overflow-x-hidden transition-colors duration-200">
+    <div className="flex flex-col min-h-screen bg-[#fbf8f3] dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-[#b91c1c] selection:text-white overflow-x-hidden transition-colors duration-200 relative">
+      {/* Subtle Ambient Background Accents */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="absolute top-32 -left-24 w-96 h-96 rounded-full bg-[#072167]/5 dark:bg-blue-500/5 blur-3xl" />
+        <div className="absolute bottom-20 -right-24 w-96 h-96 rounded-full bg-[#991b1b]/5 dark:bg-red-500/5 blur-3xl" />
+      </div>
       <Navbar />
 
       <main className="flex-1">
@@ -172,7 +177,7 @@ export default function HomePage() {
               >
                 <div className="relative rounded-[28px] overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-900/10 bg-slate-100 dark:bg-slate-900">
                   <img
-                    src="/images/hero-campus.jpg"
+                    src="/images/hero-campus.png"
                     alt="Students preparing together at Gyan Prapti Academy"
                     className="w-full aspect-[16/10] object-cover"
                   />
@@ -297,7 +302,7 @@ export default function HomePage() {
             {/* Subtle Background Classroom Photography */}
             <div className="absolute inset-0 opacity-12 pointer-events-none">
               <img
-                src="/images/hero-campus.jpg"
+                src="/images/hero-campus.png"
                 alt=""
                 className="w-full h-full object-cover"
                 loading="lazy"

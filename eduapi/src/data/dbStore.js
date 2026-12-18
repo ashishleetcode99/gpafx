@@ -16,7 +16,9 @@ import {
   ExamCategory,
   ContactMessage,
   PaymentSettings,
-  Notification
+  Notification,
+  QuestionBankItem,
+  ExamSettings
 } from '../models/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -49,6 +51,8 @@ class DatabaseStore {
         if (this.data.marquee?.length) await MarqueeItem.insertMany(this.data.marquee);
         if (this.data.categories?.length) await ExamCategory.insertMany(this.data.categories);
         if (this.data.paymentSettings) await PaymentSettings.findOneAndUpdate({}, { $set: this.data.paymentSettings }, { upsert: true });
+        if (this.data.questionBank?.length) await QuestionBankItem.insertMany(this.data.questionBank);
+        if (this.data.examSettings) await ExamSettings.findOneAndUpdate({}, { $set: this.data.examSettings }, { upsert: true });
 
         console.log('✅ Initial seed data migrated to MongoDB Atlas successfully!');
       }
@@ -66,7 +70,9 @@ class DatabaseStore {
         marquee,
         categories,
         contacts,
-        paymentSettingsDoc
+        paymentSettingsDoc,
+        questionBankDocs,
+        examSettingsDoc
       ] = await Promise.all([
         User.find({}).lean(),
         Course.find({}).lean(),
@@ -78,7 +84,9 @@ class DatabaseStore {
         MarqueeItem.find({}).lean(),
         ExamCategory.find({}).lean(),
         ContactMessage.find({}).lean(),
-        PaymentSettings.findOne({}).lean()
+        PaymentSettings.findOne({}).lean(),
+        QuestionBankItem.find({}).lean(),
+        ExamSettings.findOne({}).lean()
       ]);
 
       if (users.length) this.data.users = users;
@@ -92,6 +100,8 @@ class DatabaseStore {
       if (categories.length) this.data.categories = categories;
       if (contacts.length) this.data.contacts = contacts;
       if (paymentSettingsDoc) this.data.paymentSettings = paymentSettingsDoc;
+      if (questionBankDocs.length) this.data.questionBank = questionBankDocs;
+      if (examSettingsDoc) this.data.examSettings = { teacherCanReleaseResults: Boolean(examSettingsDoc.teacherCanReleaseResults) };
 
       this.save();
       console.log(`✅ State synchronized with MongoDB Atlas! (${users.length} Users, ${courses.length} Courses, ${mockTests.length} Tests)`);
@@ -150,10 +160,12 @@ class DatabaseStore {
         paymentSettings: {
           upiId: "gyanprapti@okaxis",
           payeeName: "Gyan Prapti Academy",
-          qrImageUrl: "",
+          qrImageUrl: "/images/payment-qr.jpg",
           instructions: "Scan QR using any UPI App (GPay, PhonePe, Paytm, BHIM). After payment, enter the 12-digit UTR / Reference ID below for instant admin verification."
         },
         testAttempts: [],
+        examSessions: [],
+        questionBank: [],
         teacherVideos: [...(seed.teacherAssignedVideos || [])],
         notes: [...(seed.freeNotes || seed.mockNotes || [])],
         marquee: [...(seed.defaultMarqueeItems || [])],
@@ -164,6 +176,18 @@ class DatabaseStore {
       this.save();
     } else if (!this.data.notifications || !this.data.notifications.length) {
       this.data.notifications = [...(seed.mockNotifications || [])];
+      this.save();
+    }
+
+    // Ensure paymentSettings has default QR image if empty
+    if (this.data.paymentSettings && !this.data.paymentSettings.qrImageUrl) {
+      this.data.paymentSettings.qrImageUrl = "/images/payment-qr.jpg";
+      this.save();
+    }
+
+    // Ensure examSessions array exists
+    if (!Array.isArray(this.data.examSessions)) {
+      this.data.examSessions = [];
       this.save();
     }
 
@@ -503,6 +527,70 @@ class DatabaseStore {
     return attempt;
   }
 
+  // ================= LIVE CBT EXAM SESSIONS =================
+  getExamSession(testId, studentId) {
+    if (!Array.isArray(this.data.examSessions)) {
+      this.data.examSessions = [];
+    }
+    const normStudent = String(studentId || '').trim().toLowerCase();
+    return this.data.examSessions.find(
+      (s) => s.testId === testId && String(s.studentId || '').trim().toLowerCase() === normStudent && s.status === 'IN_PROGRESS'
+    ) || null;
+  }
+
+  upsertExamSession(session) {
+    if (!Array.isArray(this.data.examSessions)) {
+      this.data.examSessions = [];
+    }
+    const normStudent = String(session.studentId || '').trim().toLowerCase();
+    const idx = this.data.examSessions.findIndex(
+      (s) => s.testId === session.testId && String(s.studentId || '').trim().toLowerCase() === normStudent && s.status === 'IN_PROGRESS'
+    );
+    const updated = {
+      ...(idx !== -1 ? this.data.examSessions[idx] : {}),
+      ...session,
+      status: session.status || 'IN_PROGRESS',
+      lastSyncedAt: new Date().toISOString(),
+    };
+    if (idx !== -1) {
+      this.data.examSessions[idx] = updated;
+    } else {
+      this.data.examSessions.unshift(updated);
+    }
+    this.save();
+    return updated;
+  }
+
+  clearExamSession(testId, studentId) {
+    if (!Array.isArray(this.data.examSessions)) return;
+    const normStudent = String(studentId || '').trim().toLowerCase();
+    this.data.examSessions = this.data.examSessions.filter(
+      (s) => !(s.testId === testId && String(s.studentId || '').trim().toLowerCase() === normStudent)
+    );
+    this.save();
+  }
+
+  deleteAttemptById(attemptId) {
+    if (!Array.isArray(this.data.testAttempts)) return null;
+    const target = this.data.testAttempts.find((a) => a.id === attemptId);
+    if (!target) return null;
+    this.data.testAttempts = this.data.testAttempts.filter((a) => a.id !== attemptId);
+
+    const test = this.getMockTestById(target.testId);
+    if (test) {
+      const remaining = this.getAttemptsByTest(test.id);
+      const submissions = remaining.length;
+      const avg = submissions > 0
+        ? `${(remaining.reduce((sum, a) => sum + (Number(a.score) || 0), 0) / submissions).toFixed(1)}/${test.totalMarks}`
+        : 'Pending';
+      this.updateMockTest(test.id, { submissions, avgScore: avg });
+    }
+
+    this.save();
+    TestAttempt.deleteOne({ id: attemptId }).catch(e => console.error('MongoDB TestAttempt Delete error:', e.message));
+    return target;
+  }
+
   // ================= TEACHER VIDEOS =================
   getTeacherVideos(batch) {
     if (!batch || batch === "All Students") return this.data.teacherVideos;
@@ -531,7 +619,119 @@ class DatabaseStore {
     return note;
   }
 
+  // ================= PERMANENT QUESTION BANK =================
+  getQuestionBank({ section, stream, q, bankId } = {}) {
+    if (!Array.isArray(this.data.questionBank)) {
+      this.data.questionBank = [];
+    }
+    return this.data.questionBank.filter((item) => {
+      if (bankId && item.bankId !== bankId) return false;
+      if (section && section !== 'All' && String(item.section || '').toLowerCase() !== section.toLowerCase()) return false;
+      if (stream && stream !== 'All' && String(item.stream || '').toLowerCase() !== stream.toLowerCase()) return false;
+      if (q) {
+        const needle = q.toLowerCase();
+        const hay = `${item.text || ''} ${item.optionA || ''} ${item.optionB || ''} ${item.optionC || ''} ${item.optionD || ''} ${item.section || ''} ${item.stream || ''} ${item.bankTitle || ''} ${item.createdByName || ''} ${item.createdByEmail || ''}`.toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+  }
+
+  addQuestionBankItems(items = [], meta = {}) {
+    if (!Array.isArray(this.data.questionBank)) {
+      this.data.questionBank = [];
+    }
+    const batchId = meta.bankId || `qb_batch_${Date.now()}`;
+    const batchTitle = meta.bankTitle || `${meta.stream || 'GPA'} Question Bank (${new Date().toLocaleDateString('en-IN')})`;
+    const nowIso = new Date().toISOString();
+    const added = [];
+    items.forEach((raw, idx) => {
+      const text = String(raw.text || raw.question || raw.questionText || '').trim();
+      if (!text) return;
+      const entry = {
+        id: raw.id || `qb_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+        bankId: raw.bankId || batchId,
+        bankTitle: raw.bankTitle || batchTitle,
+        stream: raw.stream || meta.stream || 'General',
+        subject: raw.subject || meta.subject || 'General',
+        section: raw.section || raw.sectionName || meta.section || 'General',
+        text,
+        optionA: raw.optionA || raw.options?.[0] || '',
+        optionB: raw.optionB || raw.options?.[1] || '',
+        optionC: raw.optionC || raw.options?.[2] || '',
+        optionD: raw.optionD || raw.options?.[3] || '',
+        correct: typeof raw.correct === 'number' ? raw.correct : (typeof raw.correctAnswer === 'number' ? raw.correctAnswer : (typeof raw.correctOptionIndex === 'number' ? raw.correctOptionIndex : 0)),
+        marks: Number(raw.marks) || 1,
+        negativeMarks: raw.negativeMarks !== undefined ? Number(raw.negativeMarks) : 0.25,
+        explanation: raw.explanation || '',
+        textHi: raw.textHi || raw.questionHi || '',
+        imageUrl: raw.imageUrl || '',
+        source: raw.source || meta.source || 'manual',
+        createdBy: raw.createdBy || meta.createdBy || 'tch_1',
+        createdByName: raw.createdByName || meta.createdByName || 'Faculty Member',
+        createdByEmail: raw.createdByEmail || meta.createdByEmail || '',
+        updatedByName: meta.createdByName || raw.createdByName || 'Faculty Member',
+        createdAt: raw.createdAt || nowIso,
+        updatedAt: nowIso,
+      };
+      // Deduplicate only within the same bankId
+      const existsIdx = this.data.questionBank.findIndex(
+        (q) => q.bankId === entry.bankId && q.text.trim().toLowerCase() === entry.text.toLowerCase() && q.section === entry.section
+      );
+      if (existsIdx !== -1) {
+        this.data.questionBank[existsIdx] = { ...this.data.questionBank[existsIdx], ...entry, id: this.data.questionBank[existsIdx].id };
+        const updatedItem = this.data.questionBank[existsIdx];
+        added.push(updatedItem);
+        QuestionBankItem.findOneAndUpdate(
+          { id: updatedItem.id },
+          { $set: updatedItem },
+          { upsert: true, new: true }
+        ).catch(e => console.error('MongoDB QuestionBank Update error:', e.message));
+      } else {
+        this.data.questionBank.unshift(entry);
+        added.push(entry);
+        QuestionBankItem.create(entry).catch(e => console.error('MongoDB QuestionBank Insert error:', e.message));
+      }
+    });
+    this.save();
+    return added;
+  }
+
+  deleteQuestionBankItem(questionId) {
+    if (!Array.isArray(this.data.questionBank)) return null;
+    const target = this.data.questionBank.find((q) => q.id === questionId);
+    if (!target) return null;
+    this.data.questionBank = this.data.questionBank.filter((q) => q.id !== questionId);
+    this.save();
+    QuestionBankItem.deleteOne({ id: questionId }).catch(e => console.error('MongoDB QuestionBank Delete error:', e.message));
+    return target;
+  }
+
   // ================= SETTINGS & CMS =================
+  getExamSettings() {
+    if (!this.data.examSettings) {
+      this.data.examSettings = {
+        teacherCanReleaseResults: false,
+      };
+      this.save();
+    }
+    return this.data.examSettings;
+  }
+
+  updateExamSettings(patch) {
+    this.data.examSettings = {
+      ...this.getExamSettings(),
+      ...patch,
+    };
+    this.save();
+    ExamSettings.findOneAndUpdate(
+      {},
+      { $set: this.data.examSettings },
+      { upsert: true, new: true }
+    ).catch(e => console.error('MongoDB ExamSettings Update error:', e.message));
+    return this.data.examSettings;
+  }
+
   getPaymentSettings() {
     if (!this.data.paymentSettings) {
       this.data.paymentSettings = {

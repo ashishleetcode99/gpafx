@@ -43,7 +43,7 @@ export default function Testimonials() {
           {/* Main Title: Real student <success> stories. */}
           <h2 className="mt-2 text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
             Real student{" "}
-            <span className="bg-gradient-to-r from-red-600 via-rose-500 to-purple-600 bg-clip-text text-transparent">
+            <span className="text-[#991b1b] dark:text-red-400">
               success
             </span>{" "}
             stories.
@@ -62,11 +62,11 @@ export default function Testimonials() {
           ))}
         </div>
 
-        {/* Carousel Pagination Dots (Pink, Blue, Purple) */}
-        <div className="mt-12 flex items-center justify-center gap-2.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-400 opacity-90 transition-all hover:scale-125 cursor-pointer shadow-xs" />
-          <span className="w-3 h-3 rounded-full bg-blue-600 transition-all shadow-md shadow-blue-500/40 cursor-pointer" />
-          <span className="w-2.5 h-2.5 rounded-full bg-purple-400 opacity-90 transition-all hover:scale-125 cursor-pointer shadow-xs" />
+        {/* Subtle Enterprise Pagination Dots */}
+        <div className="mt-10 flex items-center justify-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" />
+          <span className="w-6 h-2 rounded-full bg-[#07162c] dark:bg-white" />
+          <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
       </div>
     </section>

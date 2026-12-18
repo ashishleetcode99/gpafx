@@ -4,11 +4,11 @@ import { Star, Clock, ArrowRight } from "lucide-react";
 
 function getCourseImage(category = "") {
   const c = String(category).toLowerCase();
-  if (c.includes("csat") || c.includes("upsc")) return "/images/course-csat.jpg";
-  if (c.includes("place") || c.includes("campus")) return "/images/course-placement.jpg";
-  if (c.includes("defen") || c.includes("nda") || c.includes("cds")) return "/images/course-defence.jpg";
-  if (c.includes("bank") || c.includes("sbi") || c.includes("ibps")) return "/images/course-banking.jpg";
-  return "/images/hero-campus.jpg";
+  if (c.includes("csat") || c.includes("upsc")) return "/images/course-csat.png";
+  if (c.includes("place") || c.includes("campus")) return "/images/course-placement.png";
+  if (c.includes("defen") || c.includes("nda") || c.includes("cds")) return "/images/course-defence.png";
+  if (c.includes("bank") || c.includes("sbi") || c.includes("ibps")) return "/images/course-banking.png";
+  return "/images/hero-campus.png";
 }
 
 export default function CourseCard({ course, compact = false }) {

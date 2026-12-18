@@ -4,7 +4,7 @@ import Link from "next/link";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { ArrowRight, GraduationCap, AlertCircle, ShieldCheck } from "lucide-react";
+import { ArrowRight, GraduationCap, AlertCircle, ShieldCheck, PlayCircle, FileText, BookOpen, Trophy, Zap, Headphones, Users, UserPlus } from "lucide-react";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -43,26 +43,68 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="flex flex-col min-h-screen bg-gradient-to-br from-[#edf4fc] via-[#f8fafc] to-[#fdf7f5] dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 text-slate-900 dark:text-slate-100 transition-colors duration-200 relative">
       <Navbar />
-      <main className="flex-1 flex flex-col justify-center pt-28 pb-20 px-4 sm:px-6">
-        <div className="mx-auto w-full max-w-lg">
-          <div className="rounded-[32px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-10 shadow-xl shadow-slate-200/50 dark:shadow-black/50">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs uppercase tracking-[0.28em] text-red-600 dark:text-red-400 font-extrabold">
-                GPA Student Registration
-              </p>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                <GraduationCap size={14} /> Student Account
-              </span>
+      <main className="flex-1 flex flex-col justify-center pt-28 pb-16 px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-5xl space-y-6">
+          <div className="rounded-[28px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xl shadow-slate-900/10 dark:shadow-black/50 grid grid-cols-1 lg:grid-cols-12">
+            {/* Left Navy Panel matching reference */}
+            <div className="lg:col-span-5 bg-[#07162c] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+              <div className="relative z-10">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-amber-300">
+                  <GraduationCap size={14} /> GPA Student Registration
+                </span>
+                <h2 className="mt-5 text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+                  Create Your <br />
+                  <span className="text-amber-400">Account</span>
+                </h2>
+                <p className="mt-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  Join Gyan Prapti Academy to access courses, study materials and CBT mock tests.
+                </p>
+
+                <div className="mt-7 space-y-3.5">
+                  {[
+                    { icon: PlayCircle, text: "Explore Quality Courses" },
+                    { icon: FileText, text: "Take Mock Tests" },
+                    { icon: BookOpen, text: "Access Study Materials" },
+                    { icon: Trophy, text: "Track Your Progress" },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={item.text} className="flex items-center gap-3 text-xs sm:text-sm font-semibold text-slate-100">
+                        <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-amber-300">
+                          <Icon size={15} />
+                        </div>
+                        <span>{item.text}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="relative z-10 pt-8 mt-8 border-t border-white/10">
+                <p className="font-serif italic text-lg font-bold text-white">Dream Big...</p>
+                <p className="font-serif italic text-lg font-bold text-amber-400 pl-4">Achieve Bigger...</p>
+              </div>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Create your account
-            </h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 font-medium">
-              Join Gyan Prapti Academy to access courses, study materials, and CBT mock tests.
-            </p>
+            {/* Right Form Panel */}
+            <div className="lg:col-span-7 p-7 sm:p-10">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#991b1b] dark:text-red-400">
+                  <UserPlus size={14} /> GPA Student Registration
+                </p>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-[11px] font-bold">
+                  <GraduationCap size={13} /> Student Account
+                </span>
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-black text-[#07162c] dark:text-white tracking-tight">
+                Create your account
+              </h1>
+              <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                Join Gyan Prapti Academy to access courses, study materials, and CBT mock tests.
+              </p>
 
             {errorMsg && (
               <div
@@ -183,12 +225,31 @@ export default function RegisterPage() {
               </button>
             </form>
 
-            <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Already have an account?{" "}
-              <Link href="/login" className="text-red-600 dark:text-red-400 font-bold hover:underline">
-                Sign in
-              </Link>
-            </p>
+              <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Already have an account?{" "}
+                <Link href="/login" className="text-[#991b1b] dark:text-red-400 font-bold hover:underline">
+                  Sign in
+                </Link>
+              </p>
+            </div>
+          </div>
+
+          {/* Bottom Trust Strip matching reference */}
+          <div className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-6 py-4 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-bold text-[#07162c] dark:text-slate-200">
+            {[
+              { icon: ShieldCheck, label: "Secure & Reliable" },
+              { icon: Zap, label: "Fast Access" },
+              { icon: Headphones, label: "Academic Support" },
+              { icon: Users, label: "Student Friendly Platform" },
+            ].map((t) => {
+              const Icon = t.icon;
+              return (
+                <div key={t.label} className="flex items-center justify-center gap-2">
+                  <Icon size={15} className="text-[#072167] dark:text-blue-400 shrink-0" />
+                  <span>{t.label}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </main>

@@ -308,3 +308,77 @@ export function flagViolation(userId) {
     writeJSON(VIOLATIONS_PREFIX + userId, count);
     return count;
 }
+
+const FEATURED_VIDEOS_KEY = "gpa_featured_videos_v2";
+export const defaultFeaturedVideos = [
+    {
+        id: "fv_1",
+        type: "VIDEO",
+        category: "GPA Official",
+        badge: "MAIN CHANNEL",
+        title: "Gyan Prapti Academy — Live Masterclasses & Updates",
+        tagline: "Official YouTube • @gpa-gyanpraptiacademy",
+        description: "Daily live sessions, exam strategy workshops, and complete concept series across all competitive exams.",
+        channelUrl: "https://www.youtube.com/@gpa-gyanpraptiacademy",
+        thumbnailUrl: "/images/hero-campus.png",
+        sharedBy: { name: "Gyan Prapti Academy", initial: "G", avatarBg: "bg-[#072167]" },
+    },
+    {
+        id: "fv_2",
+        type: "VIDEO",
+        category: "UPSC CSAT",
+        badge: "CSAT CHANNEL",
+        title: "UPSC CSAT — Comprehension, Quant & Logical Reasoning",
+        tagline: "Official YouTube • @gpa-csat",
+        description: "Targeted CSAT Paper-II preparation with previous year paper analysis, passage tricks, and math shortcuts.",
+        channelUrl: "https://www.youtube.com/@gpa-csat",
+        thumbnailUrl: "/images/course-csat.png",
+        sharedBy: { name: "GPA CSAT Faculty", initial: "C", avatarBg: "bg-purple-600" },
+    },
+    {
+        id: "fv_3",
+        type: "VIDEO",
+        category: "Placement Prep",
+        badge: "PLACEMENT",
+        title: "Placement Preparation — Aptitude, Coding & Interview Prep",
+        tagline: "Official YouTube • @gpa-placementpreparation",
+        description: "Campus recruitment training covering quantitative aptitude, DSA, technical MCQs, and mock interview guidance.",
+        channelUrl: "https://www.youtube.com/@gpa-placementpreparation",
+        thumbnailUrl: "/images/course-placement.png",
+        sharedBy: { name: "GPA Placement Cell", initial: "P", avatarBg: "bg-blue-600" },
+    },
+    {
+        id: "fv_4",
+        type: "VIDEO",
+        category: "Banking Exams",
+        badge: "BANKING",
+        title: "Banking Exams — SBI PO, IBPS & Speed Maths",
+        tagline: "Official YouTube • @gpa-banking",
+        description: "High-speed calculation tricks, data interpretation sets, and reasoning puzzles for SBI, IBPS & RRB.",
+        channelUrl: "https://www.youtube.com/@gpa-banking",
+        thumbnailUrl: "/images/course-banking.png",
+        sharedBy: { name: "GPA Banking Wing", initial: "B", avatarBg: "bg-[#991b1b]" },
+    },
+    {
+        id: "fv_5",
+        type: "VIDEO",
+        category: "Defence Exams",
+        badge: "DEFENCE",
+        title: "Defence Exams — NDA, CDS, AFCAT & SSB Guidance",
+        tagline: "Official YouTube • @gpa-defence",
+        description: "Complete defence exam mathematics, GAT, military aptitude, and SSB interview preparation.",
+        channelUrl: "https://www.youtube.com/@gpa-defence",
+        thumbnailUrl: "/images/course-defence.png",
+        sharedBy: { name: "GPA Defence Wing", initial: "D", avatarBg: "bg-emerald-600" },
+    },
+];
+export function getFeaturedVideos() {
+    return readJSON(FEATURED_VIDEOS_KEY) ?? defaultFeaturedVideos;
+}
+export function setFeaturedVideos(videos) {
+    writeJSON(FEATURED_VIDEOS_KEY, videos);
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("gpa-content-updated"));
+    }
+    return videos;
+}

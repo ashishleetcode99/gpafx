@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { getPublishedTests } from "@/utils/content-store";
+import { fetchMockTests } from "@/api/apiClient";
 import { ShieldCheck, ArrowRight, Play, Clock, Search, Sparkles, Filter, Award, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
@@ -13,7 +14,23 @@ export default function MockTestsPage() {
   const [allTests, setAllTests] = useState([]);
 
   useEffect(() => {
-    setAllTests(getPublishedTests());
+    let active = true;
+    const refreshLocal = () => setAllTests(getPublishedTests());
+    refreshLocal();
+    fetchMockTests().then((remote) => {
+      if (active && Array.isArray(remote) && remote.length > 0) {
+        const local = getPublishedTests();
+        const byId = new Map();
+        remote.forEach((t) => byId.set(t.id, t));
+        local.forEach((t) => { if (!byId.has(t.id)) byId.set(t.id, t); });
+        setAllTests(Array.from(byId.values()));
+      }
+    });
+    window.addEventListener("gpa-content-updated", refreshLocal);
+    return () => {
+      active = false;
+      window.removeEventListener("gpa-content-updated", refreshLocal);
+    };
   }, []);
 
   const categories = ["All", "UPSC CSAT", "Placement Preparation", "Defence Exams", "Banking Exams"];
@@ -26,7 +43,7 @@ export default function MockTestsPage() {
   };
 
   const filteredTests = allTests.filter((test) => {
-    const subjectAndTitle = `${test.subject || ""} ${test.title || ""}`.toLowerCase();
+    const subjectAndTitle = `${test.stream || ""} ${test.category || ""} ${test.subject || ""} ${test.title || ""}`.toLowerCase();
     const matchesCategory =
       selectedCategory === "All" ||
       (categoryKeywords[selectedCategory] || [selectedCategory.toLowerCase()]).some((kw) =>

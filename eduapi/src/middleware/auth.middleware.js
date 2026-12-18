@@ -217,6 +217,62 @@ export function rateLimitAuth(req, res, next) {
   next();
 }
 
+export function createRateLimiter({ windowMs = 60000, max = 60, keyPrefix = 'rl', message = 'Too many requests. Please slow down.' } = {}) {
+  const buckets = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    for (const [k, v] of buckets.entries()) {
+      if (v.resetAt <= now) buckets.delete(k);
+    }
+    const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+    const userId = req.authUser?.id || req.authUser?.email || 'anon';
+    const key = `${keyPrefix}:${userId}:${ip}`;
+    let entry = buckets.get(key);
+    if (!entry || entry.resetAt <= now) {
+      entry = { count: 1, resetAt: now + windowMs };
+      buckets.set(key, entry);
+    } else {
+      entry.count += 1;
+    }
+
+    const remaining = Math.max(0, max - entry.count);
+    res.setHeader('X-RateLimit-Limit', String(max));
+    res.setHeader('X-RateLimit-Remaining', String(remaining));
+    res.setHeader('X-RateLimit-Reset', String(Math.ceil(entry.resetAt / 1000)));
+
+    if (entry.count > max) {
+      res.setHeader('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
+      return res.status(429).json({
+        success: false,
+        message,
+        retryAfterSeconds: Math.ceil((entry.resetAt - now) / 1000),
+      });
+    }
+    next();
+  };
+}
+
+export const rateLimitTestRead = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 120,
+  keyPrefix: 'cbt_read',
+  message: 'Rate limit exceeded for exam read requests. Please wait a moment.',
+});
+
+export const rateLimitTestSync = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  keyPrefix: 'cbt_sync',
+  message: 'Sync rate limit exceeded (max 60 saves/minute). Your local state is preserved and will retry shortly.',
+});
+
+export const rateLimitTestSubmit = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 10,
+  keyPrefix: 'cbt_submit',
+  message: 'Submission rate limit exceeded. Please wait before retrying.',
+});
+
 export function recordAuditLog({ action, actorId, actorRole, targetId, details, status = 'success' }) {
   if (!db.data) return;
   if (!Array.isArray(db.data.auditLogs)) {

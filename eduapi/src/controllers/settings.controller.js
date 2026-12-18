@@ -54,3 +54,29 @@ export const updatePaymentSettings = (req, res) => {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
+
+export const getExamSettings = (req, res) => {
+  try {
+    return res.json({ success: true, data: db.getExamSettings() });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const updateExamSettings = (req, res) => {
+  try {
+    const { teacherCanReleaseResults } = req.body || {};
+    const patch = {};
+    if (typeof teacherCanReleaseResults === 'boolean') {
+      patch.teacherCanReleaseResults = teacherCanReleaseResults;
+    }
+    const updated = db.updateExamSettings(patch);
+    return res.json({
+      success: true,
+      message: `Teacher result release permission ${updated.teacherCanReleaseResults ? 'enabled' : 'disabled'} by Admin`,
+      data: updated,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};

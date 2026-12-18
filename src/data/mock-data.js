@@ -1,7 +1,14 @@
 // @ts-nocheck
 import { CourseLevel, ExamCategory } from "@/utils/types";
 import { avatarUrl } from "@/utils/avatar";
-export const GPA_YOUTUBE_CHANNEL = "https://youtube.com/@gpa-gyanpraptiacademy?si=9syJ0jtoyIvKh_Vz";
+export const GPA_YOUTUBE_CHANNEL = "https://www.youtube.com/@gpa-gyanpraptiacademy";
+export const GPA_YOUTUBE_CHANNELS = [
+  { name: "GPA Main", url: "https://www.youtube.com/@gpa-gyanpraptiacademy" },
+  { name: "UPSC CSAT", url: "https://www.youtube.com/@gpa-csat" },
+  { name: "Placement Prep", url: "https://www.youtube.com/@gpa-placementpreparation" },
+  { name: "Banking Exams", url: "https://www.youtube.com/@gpa-banking" },
+  { name: "Defence Exams", url: "https://www.youtube.com/@gpa-defence" },
+];
 // Mock Users
 export const mockUsers = [
     {

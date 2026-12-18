@@ -4,7 +4,7 @@ import Link from "next/link";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import {
-  Sparkles,
+  Compass,
   BookOpen,
   ArrowRight,
   Phone,
@@ -251,7 +251,7 @@ export default function AboutPage() {
         <div className="mb-16 grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="rounded-[28px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-7 sm:p-8 shadow-lg shadow-slate-200/30 dark:shadow-black/40 space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-900/60 text-[#072167] dark:text-blue-400 text-[11px] font-black uppercase tracking-wider">
-              <Sparkles size={13} /> Our Vision
+              <Compass size={13} /> Our Vision
             </div>
             <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               Our Vision

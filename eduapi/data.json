@@ -14,9 +14,28 @@
       "email": "faculty@gpaacademy.in",
       "name": "Dr. Rajesh Kumar",
       "role": "teacher",
-      "profileImage": "https://api.dicebear.com/7.x/avataaars/svg?seed=Rajesh",
+      "profileImage": "",
       "phone": "+91-9876543212",
-      "passwordHash": "d8ed5387fdd4d158e3ba3e7cb0286352:0891d84b28238407f6bbd058a36b2926c339337540c55894da3f3135998fcb7d93f91a92533f5f611284886281a86d239dd5c162ca652cc5fa792fe6c920c5d5"
+      "passwordHash": "d8ed5387fdd4d158e3ba3e7cb0286352:0891d84b28238407f6bbd058a36b2926c339337540c55894da3f3135998fcb7d93f91a92533f5f611284886281a86d239dd5c162ca652cc5fa792fe6c920c5d5",
+      "city": "New Delhi",
+      "bio": "",
+      "avatar": "",
+      "avatarTone": "navy",
+      "qualification": "Ph.D. Applied Mathematics, IIT Delhi",
+      "designation": "Senior Faculty — Quantitative Aptitude",
+      "subject": "Quantitative Aptitude",
+      "department": "Department of Quantitative & Analytical Sciences",
+      "experienceYears": "10+ Years",
+      "specialization": "UPSC CSAT, Vedic Speed Maths, Data Interpretation",
+      "batches": [
+        "UPSC CSAT",
+        "Banking Exams"
+      ],
+      "officeHours": "Mon–Sat · 4:00 PM – 6:30 PM IST",
+      "facultyCode": "GPA-FAC-TCH_1",
+      "linkedin": "",
+      "youtubeChannel": "https://www.youtube.com/@gpa-gyanpraptiacademy",
+      "achievements": "Authored GPA Quantitative Aptitude Workbook · Mentored competitive exam qualifiers across India"
     },
     {
       "id": "adm_1",
@@ -596,7 +615,13 @@
           "correctAnswer": 1,
           "explanation": "An 'Optimist' is a person who tends to be hopeful and confident about the future."
         }
-      ]
+      ],
+      "submissions": 1,
+      "avgScore": "5.0/200",
+      "resultsReleased": true,
+      "holdResults": false,
+      "resultsReleasedAt": "2026-12-18T12:32:30.749Z",
+      "resultsReleasedBy": "Principal Administrator"
     },
     {
       "id": "test_3",
@@ -1226,6 +1251,94 @@
     }
   ],
   "testAttempts": [
+    {
+      "id": "attempt_1797596372270",
+      "studentId": "student@gpaacademy.in",
+      "rollNo": "std_1",
+      "name": "Ritika Singh",
+      "email": "student@gpaacademy.in",
+      "candidateName": "Ritika Singh",
+      "candidateEmail": "student@gpaacademy.in",
+      "branch": "Aptitude & Reasoning",
+      "testId": "test_2",
+      "testTitle": "Campus Placement All-India Aptitude Mock",
+      "subject": "Placement Preparation",
+      "totalQuestions": 10,
+      "answeredCount": 4,
+      "correctCount": 1,
+      "wrongCount": 3,
+      "unattempted": 6,
+      "score": 5,
+      "totalScore": 5,
+      "marks": 5,
+      "totalMarks": 200,
+      "accuracy": 25,
+      "percentage": 3,
+      "sectionResults": [
+        {
+          "sectionId": "sec_quant",
+          "sectionName": "Quantitative Aptitude",
+          "total": 4,
+          "answered": 3,
+          "correct": 1,
+          "wrong": 2,
+          "unattempted": 1,
+          "score": 10
+        },
+        {
+          "sectionId": "sec_reasoning",
+          "sectionName": "Logical Reasoning & Puzzles",
+          "total": 3,
+          "answered": 1,
+          "correct": 0,
+          "wrong": 1,
+          "unattempted": 2,
+          "score": 0
+        },
+        {
+          "sectionId": "sec_english",
+          "sectionName": "Verbal Ability & Technical English",
+          "total": 3,
+          "answered": 0,
+          "correct": 0,
+          "wrong": 0,
+          "unattempted": 3,
+          "score": 0
+        }
+      ],
+      "timeSpent": 125,
+      "violations": 2,
+      "warnings": 2,
+      "takeovers": 0,
+      "longAbsences": 0,
+      "leftToGrade": 0,
+      "terminated": false,
+      "selectedAnswers": {
+        "0": 2,
+        "2": 0,
+        "3": 1,
+        "4": 0
+      },
+      "answers": {
+        "0": 2,
+        "2": 0,
+        "3": 1,
+        "4": 0
+      },
+      "questionStatus": {
+        "0": "answered",
+        "1": "marked",
+        "2": "answered",
+        "3": "answered",
+        "4": "answered",
+        "5": "not_answered",
+        "6": "not_visited",
+        "7": "not_answered",
+        "8": "not_visited",
+        "9": "not_visited"
+      },
+      "submittedAt": "2026-12-18T12:19:32.270Z"
+    },
     {
       "id": "att_1",
       "studentId": "std_chandan",
@@ -1968,10 +2081,23 @@
   "paymentSettings": {
     "upiId": "gyanprapti@okaxis",
     "payeeName": "Gyan Prapti Academy",
-    "qrImageUrl": "",
+    "qrImageUrl": "/images/payment-qr.jpg",
     "instructions": "Scan QR using any UPI App (GPay, PhonePe, Paytm, BHIM). After payment, enter the 12-digit UTR / Reference ID below for instant admin verification."
   },
   "notifications": [
+    {
+      "id": "notif_1797597150755_wtut",
+      "title": "Exam Results Released: Campus Placement All-India Aptitude Mock",
+      "message": "Your evaluated scorecard, section-wise marks, and official solution keys for \"Campus Placement All-India Aptitude Mock\" are now live.",
+      "category": "exams",
+      "targetAudience": "students",
+      "senderRole": "admin",
+      "senderName": "Principal Administrator",
+      "priority": "high",
+      "actionUrl": "/mock-tests/test_2/result",
+      "readBy": [],
+      "createdAt": "2026-12-18T12:32:30.755Z"
+    },
     {
       "id": "notif_1795149296264_n0rq",
       "title": "Test Paper Released: SBI PO 2026 Prelims Mock #05",
@@ -2052,6 +2178,186 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "aud_1797599622012_hvzh",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "tch_1",
+      "actorRole": "teacher",
+      "targetId": null,
+      "details": "User faculty@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T13:13:42.012Z"
+    },
+    {
+      "id": "aud_1797599163990_oily",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "tch_1",
+      "actorRole": "teacher",
+      "targetId": null,
+      "details": "User faculty@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T13:06:03.990Z"
+    },
+    {
+      "id": "aud_1797599029675_gb5i",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "tch_1",
+      "actorRole": "teacher",
+      "targetId": null,
+      "details": "User faculty@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T13:03:49.675Z"
+    },
+    {
+      "id": "aud_1797598353413_ix7t",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "tch_1",
+      "actorRole": "teacher",
+      "targetId": null,
+      "details": "User faculty@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:52:33.413Z"
+    },
+    {
+      "id": "aud_1797597808697_y9cu",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": null,
+      "details": "User admin@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:43:28.697Z"
+    },
+    {
+      "id": "aud_1797597736679_p8c0",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "tch_1",
+      "actorRole": "teacher",
+      "targetId": null,
+      "details": "User faculty@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:42:16.679Z"
+    },
+    {
+      "id": "aud_1797597201054_bwd1",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "std_1",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "User student@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:33:21.054Z"
+    },
+    {
+      "id": "aud_1797597150752_j5vv",
+      "action": "MOCK_TEST_RESULTS_RELEASED",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": "test_2",
+      "details": "Campus Placement All-India Aptitude Mock results released by admin@gpaacademy.in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:32:30.752Z"
+    },
+    {
+      "id": "aud_1797597120737_7fxi",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": null,
+      "details": "User admin@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:32:00.737Z"
+    },
+    {
+      "id": "aud_1797597057620_xq32",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "std_1",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "User student@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:30:57.620Z"
+    },
+    {
+      "id": "aud_1797597007892_3fek",
+      "action": "MOCK_TEST_RESULTS_HELD",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": "test_2",
+      "details": "Campus Placement All-India Aptitude Mock results held by admin@gpaacademy.in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:30:07.892Z"
+    },
+    {
+      "id": "aud_1797596952179_ehc7",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": null,
+      "details": "User admin@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:29:12.179Z"
+    },
+    {
+      "id": "aud_1797596372277_9h24",
+      "action": "MOCK_TEST_SUBMITTED",
+      "actorId": "std_1",
+      "actorRole": "student",
+      "targetId": "test_2",
+      "details": "Score 5/200 (1/10 correct, 2 warnings)",
+      "status": "success",
+      "timestamp": "2026-12-18T12:19:32.277Z"
+    },
+    {
+      "id": "aud_1797596215397_xmur",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "std_1",
+      "actorRole": "student",
+      "targetId": null,
+      "details": "User student@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T12:16:55.397Z"
+    },
+    {
+      "id": "aud_1797570870895_c03y",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": null,
+      "details": "User admin@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-18T05:14:30.895Z"
+    },
+    {
+      "id": "aud_1797569645147_i0ew",
+      "action": "AUTH_LOGOUT",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": null,
+      "details": "User admin@gpaacademy.in signed out",
+      "status": "success",
+      "timestamp": "2026-12-18T04:54:05.147Z"
+    },
+    {
+      "id": "aud_1797528056848_n4ki",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "actorId": "adm_1",
+      "actorRole": "admin",
+      "targetId": null,
+      "details": "User admin@gpaacademy.in signed in",
+      "status": "success",
+      "timestamp": "2026-12-17T17:20:56.848Z"
+    },
+    {
+      "id": "aud_1797527886658_cx4a",
+      "action": "AUTH_LOGIN_FAILED",
+      "actorId": "admin@gpa.edu",
+      "actorRole": "anonymous",
+      "targetId": null,
+      "details": "Invalid email or password",
+      "status": "failed",
+      "timestamp": "2026-12-17T17:18:06.658Z"
+    },
     {
       "id": "aud_1796740333120_lnkn",
       "action": "AUTH_LOGIN_SUCCESS",
@@ -2161,6 +2467,57 @@
       "details": "New student registered: qa_student_1796715228832@example.com",
       "status": "success",
       "timestamp": "2026-12-08T07:33:49.243Z"
+    }
+  ],
+  "examSessions": [
+    {
+      "testId": "test_2",
+      "studentId": "student@gpaacademy.in",
+      "selectedAnswers": {},
+      "questionStatus": {
+        "0": "not_answered",
+        "1": "not_visited",
+        "2": "not_visited",
+        "3": "not_visited",
+        "4": "not_visited",
+        "5": "not_visited",
+        "6": "not_visited",
+        "7": "not_visited",
+        "8": "not_visited",
+        "9": "not_visited"
+      },
+      "currentQuestionIndex": 0,
+      "currentSection": "sec_quant",
+      "remainingSeconds": 7200,
+      "violationsCount": 0,
+      "startedAt": "2026-12-18T12:20:23.341Z",
+      "status": "IN_PROGRESS",
+      "lastSyncedAt": "2026-12-18T12:20:41.097Z"
+    }
+  ],
+  "examSettings": {
+    "teacherCanReleaseResults": false
+  },
+  "questionBank": [
+    {
+      "id": "qb_1797598489877_0_jpnt",
+      "stream": "UPSC CSAT",
+      "subject": "Quantitative Aptitude",
+      "section": "Quantitative Aptitude",
+      "text": "Based on the diagram, find the area ratio of shaded region to total square.",
+      "optionA": "1:2",
+      "optionB": "1:4",
+      "optionC": "2:3",
+      "optionD": "3:4",
+      "correct": 0,
+      "marks": 1,
+      "negativeMarks": 0.25,
+      "explanation": "",
+      "textHi": "",
+      "imageUrl": "/images/course-csat.png",
+      "source": "manual",
+      "createdBy": "tch_1",
+      "createdAt": "2026-12-18T12:54:49.877Z"
     }
   ]
 }

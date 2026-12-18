@@ -3,12 +3,13 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { fetchMockTests, fetchTeacherVideos, publishTeacherTest, publishTeacherVideo, fetchTeacherSubmissions, toggleMockTestResults, fetchMockTestParticipants, broadcastNotification } from "@/api/apiClient";
+import { fetchMockTests, fetchTeacherVideos, publishTeacherTest, publishTeacherVideo, fetchTeacherSubmissions, toggleMockTestResults, fetchMockTestParticipants, broadcastNotification, fetchExamSettingsApi, fetchQuestionBankApi, saveToQuestionBankApi, deleteQuestionBankItemApi } from "@/api/apiClient";
 import * as XLSX from "xlsx";
-import { LayoutDashboard, PlusCircle, Award, Users, Video, Trash2, ChevronRight, CheckCircle2, Upload, Eye, Plus, FileText, ArrowRight, ShieldAlert, Save, Edit3, X, User, Download, FileSpreadsheet, Calendar, Lock, Unlock, Shuffle, AlertTriangle, Clock, Sparkles } from "lucide-react";
+import { LayoutDashboard, PlusCircle, Award, Users, Video, Trash2, ChevronRight, CheckCircle2, Upload, Eye, Plus, FileText, ArrowRight, ShieldAlert, Save, Edit3, X, User, Download, FileSpreadsheet, Calendar, Lock, Unlock, Shuffle, AlertTriangle, Clock, BookOpen, Image as ImageIcon, Search } from "lucide-react";
 const TABS = [
     { id: "overview", label: "Overview", icon: <LayoutDashboard size={15}/> },
     { id: "builder", label: "Build Exam Paper", icon: <PlusCircle size={15}/> },
+    { id: "question-bank", label: "Question Bank", icon: <BookOpen size={15}/> },
     { id: "tests", label: "My Tests", icon: <Award size={15}/> },
     { id: "students", label: "Students", icon: <Users size={15}/> },
     { id: "videos", label: "Assign Video", icon: <Video size={15}/> },
@@ -35,6 +36,7 @@ const blankQuestion = () => ({
     textHi: "",
     optionAHi: "", optionBHi: "", optionCHi: "", optionDHi: "",
     explanationHi: "",
+    imageUrl: "",
 });
 export default function TeacherDashboard() {
     const { user } = useAuth();
@@ -44,7 +46,7 @@ export default function TeacherDashboard() {
     const [tab, setTab] = useState("overview");
 
     useEffect(() => {
-        if (queryTab && ["overview", "builder", "tests", "students", "videos"].includes(queryTab)) {
+        if (queryTab && ["overview", "builder", "question-bank", "tests", "students", "videos"].includes(queryTab)) {
             setTab(queryTab);
         } else if (typeof window !== "undefined") {
             const hash = window.location.hash;
@@ -86,13 +88,20 @@ export default function TeacherDashboard() {
     const [shuffleQuestions, setShuffleQuestions] = useState(false);
     const [shuffleOptions, setShuffleOptions] = useState(false);
     const [practiceQuiz, setPracticeQuiz] = useState(false);
-    const [holdResults, setHoldResults] = useState(false);
+    const [holdResults, setHoldResults] = useState(true);
     const [studentsCanViewMarks, setStudentsCanViewMarks] = useState(true);
 
     // ── Student Attempts & Proctoring Roster State ──
     const [selectedTestFilter, setSelectedTestFilter] = useState("all");
     const [selectedCandidateAttempt, setSelectedCandidateAttempt] = useState(null);
     const [releasingResults, setReleasingResults] = useState(false);
+    const [teacherCanReleaseResults, setTeacherCanReleaseResults] = useState(false);
+    const [questionBank, setQuestionBank] = useState([]);
+    const [qbSearch, setQbSearch] = useState("");
+    const [qbSectionFilter, setQbSectionFilter] = useState("All");
+    const [openedBankId, setOpenedBankId] = useState(null);
+    const [insideBankSearch, setInsideBankSearch] = useState("");
+    const [testSearchQuery, setTestSearchQuery] = useState("");
 
     // ── Video form state ──
     const [videoTitle, setVideoTitle] = useState("");
@@ -101,12 +110,18 @@ export default function TeacherDashboard() {
     const [videoSuccess, setVideoSuccess] = useState(false);
     useEffect(() => {
         async function loadTeacherData() {
-            const t = await fetchMockTests();
+            const [t, v, s, cfg, qb] = await Promise.all([
+                fetchMockTests(),
+                fetchTeacherVideos(),
+                fetchTeacherSubmissions(),
+                fetchExamSettingsApi(),
+                fetchQuestionBankApi(),
+            ]);
             setTests(t);
-            const v = await fetchTeacherVideos();
             setVideos(v);
-            const s = await fetchTeacherSubmissions();
             setSubmissions(s);
+            setTeacherCanReleaseResults(Boolean(cfg?.teacherCanReleaseResults));
+            setQuestionBank(Array.isArray(qb) ? qb : []);
         }
         loadTeacherData();
     }, []);
@@ -135,6 +150,9 @@ export default function TeacherDashboard() {
                     ? [`A) ${q.optionAHi}`, `B) ${q.optionBHi}`, `C) ${q.optionCHi}`, `D) ${q.optionDHi}`]
                     : undefined,
                 correctAnswer: q.correct,
+                marks: q.marks || 1,
+                negativeMarks: q.negativeMarks ?? 0.25,
+                imageUrl: q.imageUrl || undefined,
                 explanation: q.explanation,
                 explanationHi: q.explanationHi.trim() || undefined,
             };
@@ -263,7 +281,10 @@ export default function TeacherDashboard() {
                     });
 
                     setQuestions((prev) => [...prev, ...imported]);
-                    alert(`✅ Successfully imported ${imported.length} questions from XML file!`);
+                    saveToQuestionBankApi({ questions: imported, stream: testStream, subject: testSubject, source: "xml_import" })
+                        .then(() => fetchQuestionBankApi().then((qb) => setQuestionBank(Array.isArray(qb) ? qb : [])))
+                        .catch(() => {});
+                    alert(`✅ Imported ${imported.length} questions from XML and saved permanently to Question Bank!`);
                 } catch (err) {
                     console.error("XML import error:", err);
                     alert("Failed to parse XML file. Please verify XML formatting.");
@@ -289,44 +310,58 @@ export default function TeacherDashboard() {
                     return;
                 }
 
+                const bankId = `qb_xl_${Date.now()}`;
+                const bankTitle = `${file.name} (${testStream})`;
                 const imported = data.map((row, idx) => {
-                    const get = (k) => row[k] ?? row[k.toUpperCase()] ?? row[k.toLowerCase()] ?? "";
-                    const qText = get("QUESTION") || `Question ${idx + 1}`;
-                    const opt1 = String(get("OPTION_1") || "").trim();
-                    const opt2 = String(get("OPTION_2") || "").trim();
-                    const opt3 = String(get("OPTION_3") || "").trim();
-                    const opt4 = String(get("OPTION_4") || "").trim();
+                    const getAny = (...keys) => {
+                        for (const k of keys) {
+                            const val = row[k] ?? row[k.toUpperCase()] ?? row[k.toLowerCase()];
+                            if (val !== undefined && val !== "") return val;
+                        }
+                        return "";
+                    };
+                    const qText = String(getAny("QUESTION", "QUESTION_TEXT", "Question Text", "Question") || "").trim() || `Question ${idx + 1}`;
+                    const opt1 = String(getAny("OPTION_1", "OPTION_A", "Option 1", "Option A") || "").trim();
+                    const opt2 = String(getAny("OPTION_2", "OPTION_B", "Option 2", "Option B") || "").trim();
+                    const opt3 = String(getAny("OPTION_3", "OPTION_C", "Option 3", "Option C") || "").trim();
+                    const opt4 = String(getAny("OPTION_4", "OPTION_D", "Option 4", "Option D") || "").trim();
 
-                    const cAns = String(get("CORRECT_ANSWER") || "").trim().toLowerCase();
-                    const opt1C = String(get("OPTION_1_IS_CORRECT")).toLowerCase();
-                    const opt2C = String(get("OPTION_2_IS_CORRECT")).toLowerCase();
-                    const opt3C = String(get("OPTION_3_IS_CORRECT")).toLowerCase();
-                    const opt4C = String(get("OPTION_4_IS_CORRECT")).toLowerCase();
+                    const cAns = String(getAny("CORRECT_ANSWER", "CORRECT_OPTION", "ANSWER", "Correct Answer") || "").trim().toLowerCase();
+                    const opt1C = String(getAny("OPTION_1_IS_CORRECT")).toLowerCase();
+                    const opt2C = String(getAny("OPTION_2_IS_CORRECT")).toLowerCase();
+                    const opt3C = String(getAny("OPTION_3_IS_CORRECT")).toLowerCase();
+                    const opt4C = String(getAny("OPTION_4_IS_CORRECT")).toLowerCase();
 
                     let correctIdx = 0;
-                    if (opt1C === "yes" || opt1C === "true" || (cAns && opt1.toLowerCase() === cAns)) correctIdx = 0;
-                    else if (opt2C === "yes" || opt2C === "true" || (cAns && opt2.toLowerCase() === cAns)) correctIdx = 1;
-                    else if (opt3C === "yes" || opt3C === "true" || (cAns && opt3.toLowerCase() === cAns)) correctIdx = 2;
-                    else if (opt4C === "yes" || opt4C === "true" || (cAns && opt4.toLowerCase() === cAns)) correctIdx = 3;
+                    if (opt1C === "yes" || opt1C === "true" || cAns === "a" || cAns === "1" || (cAns && opt1.toLowerCase() === cAns)) correctIdx = 0;
+                    else if (opt2C === "yes" || opt2C === "true" || cAns === "b" || cAns === "2" || (cAns && opt2.toLowerCase() === cAns)) correctIdx = 1;
+                    else if (opt3C === "yes" || opt3C === "true" || cAns === "c" || cAns === "3" || (cAns && opt3.toLowerCase() === cAns)) correctIdx = 2;
+                    else if (opt4C === "yes" || opt4C === "true" || cAns === "d" || cAns === "4" || (cAns && opt4.toLowerCase() === cAns)) correctIdx = 3;
 
                     return {
                         uid: `q_xl_${Date.now()}_${idx}`,
-                        section: get("TOPIC_NAME") || testSubject || SECTIONS[0],
+                        bankId,
+                        bankTitle,
+                        section: String(getAny("SECTION", "TOPIC_NAME", "UNIT", "Section") || "").trim() || testSubject || SECTIONS[0],
                         text: qText,
                         optionA: opt1 || "Option A",
                         optionB: opt2 || "Option B",
                         optionC: opt3 || "Option C",
                         optionD: opt4 || "Option D",
                         correct: correctIdx,
-                        marks: Number(get("MAX_MARKS")) || 1,
-                        negativeMarks: Number(get("NEGATIVE_MARKS")) || 0.25,
-                        explanation: get("DESCRIPTION") || "",
+                        marks: Number(getAny("MAX_MARKS", "MARKS", "Marks")) || 1,
+                        negativeMarks: getAny("NEGATIVE_MARKS", "Negative Marks") !== "" ? Number(getAny("NEGATIVE_MARKS", "Negative Marks")) : 0.25,
+                        explanation: String(getAny("DESCRIPTION", "EXPLANATION", "Solution") || ""),
+                        imageUrl: String(getAny("IMAGE_URL", "DIAGRAM_URL", "Diagram") || ""),
                         textHi: "", optionAHi: "", optionBHi: "", optionCHi: "", optionDHi: "", explanationHi: ""
                     };
                 });
 
                 setQuestions((prev) => [...prev, ...imported]);
-                alert(`✅ Successfully imported ${imported.length} questions from Excel!`);
+                saveToQuestionBankApi({ questions: imported, bankId, bankTitle, stream: testStream, subject: testSubject, source: "excel_import" })
+                    .then(() => fetchQuestionBankApi().then((qb) => setQuestionBank(Array.isArray(qb) ? qb : [])))
+                    .catch((err) => console.warn("Question bank DB sync warning:", err));
+                alert(`✅ Imported ${imported.length} questions from "${file.name}" and saved permanently under Question Bank "${bankTitle}"!`);
             } catch (err) {
                 console.error("Excel import error:", err);
                 alert("Failed to parse Excel file. Please ensure it follows the GPA Excel template.");
@@ -346,6 +381,7 @@ export default function TeacherDashboard() {
             DIFFICULTY_LEVEL: "MEDIUM",
             MAX_MARKS: q.marks,
             NEGATIVE_MARKS: q.negativeMarks,
+            SECTION: q.section || testSubject,
             TOPIC_NAME: q.section || testSubject,
             TOPIC_ID: 1.0,
             QUESTION: q.text,
@@ -367,6 +403,10 @@ export default function TeacherDashboard() {
     };
 
     const handleToggleResults = async (testId, currentReleased) => {
+        if (!teacherCanReleaseResults) {
+            alert("Admin approval required: Faculty result release permission is currently disabled by Admin.");
+            return;
+        }
         setReleasingResults(true);
         try {
             const nextReleased = !currentReleased;
@@ -374,13 +414,15 @@ export default function TeacherDashboard() {
             if (res.success) {
                 setTests(prev => prev.map(t => t.id === testId ? { ...t, resultsReleased: nextReleased, holdResults: !nextReleased } : t));
                 alert(nextReleased ? "Results successfully released to candidates." : "Results held and hidden from candidates until released.");
+            } else if (res.message) {
+                alert(res.message);
             }
         } finally {
             setReleasingResults(false);
         }
     };
     // ── Add / save question ──
-    const saveQuestion = (q) => {
+    const saveQuestion = async (q, alsoSaveToBank = false) => {
         if (!q.text || !q.optionA || !q.optionB || !q.optionC || !q.optionD)
             return;
         setQuestions((prev) => {
@@ -392,6 +434,15 @@ export default function TeacherDashboard() {
             }
             return [...prev, q];
         });
+        if (alsoSaveToBank) {
+            try {
+                await saveToQuestionBankApi({ questions: [q], stream: testStream, subject: testSubject, source: "manual" });
+                const qb = await fetchQuestionBankApi();
+                setQuestionBank(Array.isArray(qb) ? qb : []);
+            } catch (err) {
+                console.warn("Could not save to Question Bank DB:", err);
+            }
+        }
         setEditingQ(null);
     };
     // ── Assign video ──
@@ -824,6 +875,57 @@ export default function TeacherDashboard() {
                   </div>
 
                   <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Question Diagram / Image (Optional)</label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer hover:border-emerald-500 transition">
+                        <ImageIcon size={14} className="text-blue-600" />
+                        Upload Diagram / Image
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            if (f.size > 2 * 1024 * 1024) {
+                              alert("Diagram image must be under 2 MB.");
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              if (typeof reader.result === "string") {
+                                setEditingQ((prev) => ({ ...prev, imageUrl: reader.result }));
+                              }
+                            };
+                            reader.readAsDataURL(f);
+                          }}
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        value={editingQ.imageUrl || ""}
+                        onChange={(e) => setEditingQ({ ...editingQ, imageUrl: e.target.value })}
+                        placeholder="Or paste diagram image URL..."
+                        className="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                      />
+                      {editingQ.imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingQ({ ...editingQ, imageUrl: "" })}
+                          className="px-2.5 py-2 rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    {editingQ.imageUrl && (
+                      <div className="mt-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 max-w-xs">
+                        <img src={editingQ.imageUrl} alt="Question Diagram Preview" className="max-h-36 w-auto rounded-lg object-contain mx-auto" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Question Text *</label>
                     <textarea value={editingQ.text} onChange={(e) => setEditingQ({ ...editingQ, text: e.target.value })} rows={3} placeholder="Type the question here..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition resize-none"/>
                   </div>
@@ -872,9 +974,14 @@ export default function TeacherDashboard() {
                     </div>
                   </div>
 
-                  <button onClick={() => saveQuestion(editingQ)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold transition">
-                    <Save size={14}/> Save Question
-                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button onClick={() => saveQuestion(editingQ, false)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition">
+                      <Save size={14}/> Save Question to Paper
+                    </button>
+                    <button onClick={() => saveQuestion(editingQ, true)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition">
+                      <BookOpen size={14}/> Save to Paper &amp; Permanent Question Bank
+                    </button>
+                  </div>
                 </div>)}
 
               {/* Add Question button */}
@@ -966,44 +1073,64 @@ export default function TeacherDashboard() {
         </div>)}
 
       {/* ════════ MY TESTS ════════ */}
-      {tab === "tests" && (<div className="space-y-5">
-          <div className="flex items-center justify-between">
+      {tab === "tests" && (() => {
+        const qT = testSearchQuery.trim().toLowerCase();
+        const filteredTestsList = tests.filter((t) => {
+          if (!qT) return true;
+          const code = (t.testCode || t.id || "").toLowerCase();
+          return (
+            code.includes(qT) ||
+            (t.id || "").toLowerCase().includes(qT) ||
+            (t.title || "").toLowerCase().includes(qT) ||
+            (t.subject || "").toLowerCase().includes(qT) ||
+            (t.createdByName || "").toLowerCase().includes(qT)
+          );
+        });
+        return (<div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-slate-900 dark:text-white">Published Tests</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{tests.length} active on platform</p>
+              <p className="text-xs text-slate-500 mt-0.5">{tests.length} active exam papers · Search by unique Test ID or Title</p>
             </div>
-            <button onClick={() => { handleTabChange("builder"); setStep(1); }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
-              <PlusCircle size={13}/> New Exam
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={testSearchQuery}
+                  onChange={(e) => setTestSearchQuery(e.target.value)}
+                  placeholder="Search by Test ID (GPA-TEST-...) or Title..."
+                  className="pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs outline-none focus:border-emerald-500 w-64"
+                />
+              </div>
+              <button onClick={() => { handleTabChange("builder"); setStep(1); }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
+                <PlusCircle size={13}/> New Exam
+              </button>
+            </div>
           </div>
 
-          {tests.length === 0 ? (<div className="rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+          {filteredTestsList.length === 0 ? (<div className="rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
               <FileText size={36} className="mx-auto text-slate-300 dark:text-slate-600 mb-3"/>
-              <p className="text-sm font-bold text-slate-500">No tests published yet</p>
+              <p className="text-sm font-bold text-slate-500">No matching tests found</p>
             </div>) : (<div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
                     <tr>
-                      {["#", "Title", "Subject", "Duration", "Qs", "Marks", "Batch", "Submissions", "Avg Score", "Violations", ""].map((h) => (<th key={h} className="px-3 py-3 text-left font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>))}
+                      {["Test ID", "Title", "Faculty", "Subject", "Duration", "Qs", "Marks", "Submissions", "Avg Score", ""].map((h) => (<th key={h} className="px-3 py-3 text-left font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {tests.map((t, i) => (<tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
-                        <td className="px-3 py-3 font-black text-slate-400">{i + 1}</td>
+                    {filteredTestsList.map((t) => (<tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
+                        <td className="px-3 py-3 font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">{t.testCode || t.id}</td>
                         <td className="px-3 py-3 font-bold text-slate-900 dark:text-white max-w-[180px] truncate">{t.title}</td>
+                        <td className="px-3 py-3 text-slate-500 whitespace-nowrap">{t.createdByName || "GPA Faculty"}</td>
                         <td className="px-3 py-3 text-slate-500">{t.subject}</td>
                         <td className="px-3 py-3 text-slate-500 whitespace-nowrap">{t.duration}m</td>
                         <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">{t.totalQuestions}</td>
                         <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">{t.totalMarks}</td>
-                        <td className="px-3 py-3 text-slate-500 whitespace-nowrap max-w-[100px] truncate">{t.batch}</td>
                         <td className="px-3 py-3 font-bold text-emerald-700 dark:text-emerald-400">{t.submissions}</td>
                         <td className="px-3 py-3 font-bold text-slate-700 dark:text-slate-300">{t.avgScore}</td>
-                        <td className="px-3 py-3">
-                          <span className={`px-2 py-0.5 rounded-full font-bold ${t.violationsDetected > 0 ? "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400" : "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"}`}>
-                            {t.violationsDetected}
-                          </span>
-                        </td>
                         <td className="px-3 py-3">
                           <Link href={`/mock-tests/${t.id}/take`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition whitespace-nowrap">
                             Preview <Eye size={10}/>
@@ -1014,7 +1141,8 @@ export default function TeacherDashboard() {
                 </table>
               </div>
             </div>)}
-        </div>)}
+        </div>);
+      })()}
 
       {/* ════════ STUDENTS & PROCTORING ROSTER (CampX Style) ════════ */}
       {tab === "students" && (<div className="space-y-5">
@@ -1039,23 +1167,31 @@ export default function TeacherDashboard() {
                 ))}
               </select>
 
-              {/* Release / Hold Results Button (CampX Feature) */}
+              {/* Release / Hold Results Button (Gated by Admin Permission) */}
               {selectedTestFilter !== "all" && (() => {
                 const currentTest = tests.find((t) => t.id === selectedTestFilter);
                 if (!currentTest) return null;
-                const isReleased = currentTest.resultsReleased !== false;
+                const isReleased = currentTest.resultsReleased === true;
                 return (
                   <button
                     onClick={() => handleToggleResults(currentTest.id, isReleased)}
-                    disabled={releasingResults}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs ${
-                      isReleased
+                    disabled={releasingResults || !teacherCanReleaseResults}
+                    title={!teacherCanReleaseResults ? "Locked by Admin — Admin must enable Faculty Result Release first" : ""}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-60 disabled:cursor-not-allowed ${
+                      !teacherCanReleaseResults
+                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                        : isReleased
                         ? "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                         : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20"
                     }`}
                   >
-                    {isReleased ? <Lock size={13} className="text-amber-500" /> : <Unlock size={13} />}
-                    {isReleased ? "Results Released (Click to Hold)" : "Release Results Now"}
+                    {!teacherCanReleaseResults ? (
+                      <><Lock size={13} className="text-amber-600" /> Release Locked (Awaiting Admin Enable)</>
+                    ) : isReleased ? (
+                      <><Lock size={13} className="text-amber-500" /> Results Released (Click to Hold)</>
+                    ) : (
+                      <><Unlock size={13} /> Release Results Now</>
+                    )}
                   </button>
                 );
               })()}
@@ -1196,38 +1332,35 @@ export default function TeacherDashboard() {
                       Evaluated Questions ({selectedCandidateAttempt.totalQuestions || 10})
                     </h4>
 
-                    {(selectedCandidateAttempt.answers && selectedCandidateAttempt.answers.length > 0 ? selectedCandidateAttempt.answers : [
-                      {
-                        qNum: 1,
-                        text: "If 15 men can complete a project in 20 days working 8 hours a day, how many days will 20 men take working 6 hours a day?",
-                        options: ["18 days", "20 days", "22 days", "25 days"],
-                        selected: 1,
-                        correct: 1,
-                        marks: 1,
-                        isCorrect: true,
-                        explanation: "Total Work = 15 × 20 × 8 = 2400 man-hours. Required days = 2400 / (20 × 6) = 20 days."
-                      },
-                      {
-                        qNum: 2,
-                        text: "A train running at 72 km/h crosses a 260 m long platform in 23 seconds. What is the length of the train?",
-                        options: ["200 m", "220 m", "240 m", "250 m"],
-                        selected: 0,
-                        correct: 0,
-                        marks: 1,
-                        isCorrect: true,
-                        explanation: "Speed = 72 × (5/18) = 20 m/s. Distance = 20 × 23 = 460 m. Train length = 460 - 260 = 200 m."
-                      },
-                      {
-                        qNum: 3,
-                        text: "What is the compound interest on ₹10,000 for 2 years at 10% per annum compounded annually?",
-                        options: ["₹2,000", "₹2,100", "₹2,200", "₹2,050"],
-                        selected: 0,
-                        correct: 1,
-                        marks: 1,
-                        isCorrect: false,
-                        explanation: "CI = P[(1 + R/100)^T - 1] = 10000[1.21 - 1] = ₹2,100."
-                      }
-                    ]).map((q, qIdx) => (
+                    {/* Resolve real test questions & student answers */}
+                    {(() => {
+                      const parentTest = tests.find((t) => t.id === selectedCandidateAttempt.testId);
+                      const ansObj = Array.isArray(selectedCandidateAttempt.answers)
+                        ? {}
+                        : (selectedCandidateAttempt.selectedAnswers || selectedCandidateAttempt.answers || {});
+                      const resolvedQuestions = Array.isArray(selectedCandidateAttempt.answers) && selectedCandidateAttempt.answers.length > 0
+                        ? selectedCandidateAttempt.answers
+                        : (parentTest?.questions || []).map((q, qIdx) => {
+                            const selected = ansObj[qIdx] !== undefined ? ansObj[qIdx] : ansObj[String(qIdx)];
+                            const correct = q.correctAnswer !== undefined ? q.correctAnswer : q.correct;
+                            const opts = Array.isArray(q.options) && q.options.length > 0
+                              ? q.options
+                              : [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean);
+                            const isUnattempted = selected === undefined || selected === "";
+                            const isCorrect = !isUnattempted && (typeof selected === "number" ? selected === correct : String(selected).toLowerCase() === String(q.blankAnswer || "").toLowerCase());
+                            return {
+                              qNum: qIdx + 1,
+                              text: q.question || q.text,
+                              options: opts,
+                              selected,
+                              correct,
+                              marks: q.marks || 1,
+                              isUnattempted,
+                              isCorrect,
+                              explanation: q.explanation,
+                            };
+                          });
+                      return resolvedQuestions.map((q, qIdx) => (
                       <div key={qIdx} className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/50 dark:bg-slate-800/20">
                         <div className="flex items-start justify-between gap-3">
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -1235,9 +1368,9 @@ export default function TeacherDashboard() {
                             {q.text}
                           </p>
                           <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            q.isCorrect !== false ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400" : "bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400"
+                            q.isUnattempted ? "bg-slate-200 dark:bg-slate-800 text-slate-600" : q.isCorrect !== false ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400" : "bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400"
                           }`}>
-                            {q.isCorrect !== false ? `+${q.marks || 1} Correct` : "0 Incorrect"}
+                            {q.isUnattempted ? "Unattempted" : q.isCorrect !== false ? `+${q.marks || 1} Correct` : "Incorrect"}
                           </span>
                         </div>
 
@@ -1259,7 +1392,7 @@ export default function TeacherDashboard() {
                                     : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
                                 }`}
                               >
-                                <span>{["A", "B", "C", "D"][oIdx]}) {opt}</span>
+                                <span>{opt}</span>
                                 <div className="flex items-center gap-1.5">
                                   {isSelected && (
                                     <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-[9px] font-bold">
@@ -1284,7 +1417,8 @@ export default function TeacherDashboard() {
                           </div>
                         )}
                       </div>
-                    ))}
+                      ));
+                    })()}
                   </div>
 
                   {/* Right Column: Chronological Proctoring Event Feed */}
@@ -1394,5 +1528,280 @@ export default function TeacherDashboard() {
             </div>
           </div>
         </div>)}
+
+      {tab === "question-bank" && (() => {
+        // Group DB questions by bankId so separate Excel/manual imports appear as distinct Question Banks
+        const bankGroupsMap = new Map();
+        questionBank.forEach((q) => {
+          const bId = q.bankId || "default_bank";
+          if (!bankGroupsMap.has(bId)) {
+            bankGroupsMap.set(bId, {
+              bankId: bId,
+              bankTitle: q.bankTitle || `${q.stream || "GPA"} Question Bank`,
+              stream: q.stream || "General",
+              createdByName: q.createdByName || "GPA Faculty",
+              createdByEmail: q.createdByEmail || "",
+              updatedAt: q.updatedAt || q.createdAt,
+              source: q.source || "manual",
+              items: [],
+            });
+          }
+          bankGroupsMap.get(bId).items.push(q);
+        });
+        const bankGroups = Array.from(bankGroupsMap.values());
+        const activeBank = openedBankId ? bankGroups.find((b) => b.bankId === openedBankId) : null;
+
+        const insertQuestionToPaper = (q) => ({
+          uid: `q_${Date.now()}_${Math.random()}`,
+          section: q.section || SECTIONS[0],
+          text: q.text || "",
+          optionA: q.optionA || "",
+          optionB: q.optionB || "",
+          optionC: q.optionC || "",
+          optionD: q.optionD || "",
+          correct: typeof q.correct === "number" ? q.correct : 0,
+          marks: q.marks || 1,
+          negativeMarks: q.negativeMarks ?? 0.25,
+          explanation: q.explanation || "",
+          textHi: q.textHi || "",
+          optionAHi: "", optionBHi: "", optionCHi: "", optionDHi: "", explanationHi: "",
+          imageUrl: q.imageUrl || "",
+        });
+
+        // Filter questions either inside openedBank OR globally across all banks when searching
+        const activeQuestionsSource = activeBank ? activeBank.items : questionBank;
+        const searchTerm = (activeBank ? insideBankSearch : qbSearch).trim().toLowerCase();
+        const filteredQuestions = activeQuestionsSource.filter((q) => {
+          const matchSec = qbSectionFilter === "All" || (q.section || "").toLowerCase() === qbSectionFilter.toLowerCase();
+          const matchSearch = !searchTerm ||
+            `${q.text || ""} ${q.optionA || ""} ${q.optionB || ""} ${q.optionC || ""} ${q.optionD || ""} ${q.section || ""} ${q.stream || ""} ${q.bankTitle || ""} ${q.createdByName || ""}`.toLowerCase().includes(searchTerm);
+          return matchSec && matchSearch;
+        });
+
+        return (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <BookOpen size={18} className="text-blue-600" />
+                  {activeBank ? activeBank.bankTitle : "Permanent Faculty Question Bank (Database)"}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {activeBank
+                    ? `Uploaded by ${activeBank.createdByName}${activeBank.createdByEmail ? ` (${activeBank.createdByEmail})` : ""} · ${activeBank.items.length} questions`
+                    : `${bankGroups.length} Question Bank batches · ${questionBank.length} total questions permanently stored in database`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {activeBank && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenedBankId(null);
+                        setInsideBankSearch("");
+                      }}
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition"
+                    >
+                      &larr; All Question Banks
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuestions((prev) => [...prev, ...activeBank.items.map(insertQuestionToPaper)]);
+                        handleTabChange("builder");
+                        setStep(2);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                    >
+                      Add All ({activeBank.items.length}) to Paper
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("builder")}
+                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+                >
+                  Open Exam Builder ({questions?.length || 0} Qs)
+                </button>
+              </div>
+            </div>
+
+            {/* Search & Section Filter Bar */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-8 relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={activeBank ? insideBankSearch : qbSearch}
+                  onChange={(e) => (activeBank ? setInsideBankSearch(e.target.value) : setQbSearch(e.target.value))}
+                  placeholder={activeBank ? "Search inside this Question Bank by keyword, option, or topic..." : "Search across ALL Question Banks by keyword, teacher name, batch, or section..."}
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs outline-none focus:border-blue-500"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <select
+                  value={qbSectionFilter}
+                  onChange={(e) => setQbSectionFilter(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold outline-none focus:border-blue-500"
+                >
+                  <option value="All">All Sections</option>
+                  {SECTIONS.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Separate Question Bank Cards (when not inside a bank & not actively searching globally) */}
+            {!activeBank && !searchTerm && qbSectionFilter === "All" && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {bankGroups.map((grp) => (
+                  <div key={grp.bankId} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 flex flex-col justify-between gap-4 hover:border-blue-400 transition">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-[10px] font-bold uppercase">
+                          {grp.stream}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 text-[10px] font-extrabold">
+                          {grp.items.length} Questions
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-black text-slate-900 dark:text-white line-clamp-2">{grp.bankTitle}</h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Updated by <strong className="text-slate-700 dark:text-slate-200">{grp.createdByName}</strong>
+                        {grp.updatedAt ? ` · ${new Date(grp.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setOpenedBankId(grp.bankId)}
+                        className="flex-1 py-2 rounded-xl bg-[#072167] hover:bg-[#0b2e8a] text-white text-xs font-bold transition"
+                      >
+                        Open Question Bank
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuestions((prev) => [...prev, ...grp.items.map(insertQuestionToPaper)]);
+                          handleTabChange("builder");
+                          setStep(2);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                        title="Add all questions from this bank into Exam Paper"
+                      >
+                        + Use All
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Question List (shown inside an opened bank OR during keyword/section search) */}
+            {(activeBank || searchTerm || qbSectionFilter !== "All") && (
+              <div className="space-y-3 max-h-[580px] overflow-y-auto pr-1">
+                {filteredQuestions.map((q, idx) => {
+                  const opts = [q.optionA, q.optionB, q.optionC, q.optionD].filter((o) => o !== undefined && o !== "");
+                  return (
+                    <div key={q.id || idx} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-[10px] font-bold uppercase">
+                            {q.stream || "General"}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">
+                            {q.section || "General"}
+                          </span>
+                          <span className="text-[10px] text-slate-500">
+                            By: <strong>{q.createdByName || "GPA Faculty"}</strong>
+                          </span>
+                          {!activeBank && q.bankTitle && (
+                            <span className="text-[10px] text-slate-400 truncate max-w-[160px]">· {q.bankTitle}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuestions((prev) => [...prev, insertQuestionToPaper(q)]);
+                              handleTabChange("builder");
+                              setStep(2);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"
+                          >
+                            <PlusCircle size={12} /> Add to Paper
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm("Delete this question permanently from Question Bank?")) return;
+                              try {
+                                await deleteQuestionBankItemApi(q.id);
+                                setQuestionBank((prev) => prev.filter((item) => item.id !== q.id));
+                              } catch (err) {
+                                alert(err?.message || "Failed to delete question");
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 border border-red-200 dark:border-red-900 text-[11px] font-bold transition"
+                          >
+                            <Trash2 size={12} /> Delete
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        Q{idx + 1}. {q.text}
+                      </p>
+
+                      {q.imageUrl && (
+                        <div className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-xs">
+                          <img src={q.imageUrl} alt="Question Diagram" className="max-h-32 w-auto object-contain rounded" />
+                        </div>
+                      )}
+
+                      {opts.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                          {opts.map((opt, oIdx) => (
+                            <div
+                              key={oIdx}
+                              className={`px-3 py-1.5 rounded-lg border ${
+                                q.correct === oIdx
+                                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-bold"
+                                  : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
+                              }`}
+                            >
+                              {["A", "B", "C", "D"][oIdx]}) {opt} {q.correct === oIdx ? "✓" : ""}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {q.explanation && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-slate-100 dark:border-slate-800">
+                          <strong>Explanation:</strong> {q.explanation}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+                {filteredQuestions.length === 0 && (
+                  <div className="text-center py-10 text-xs text-slate-400">
+                    No matching questions found for this keyword/section filter.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {questionBank.length === 0 && (
+              <div className="text-center py-10 text-xs text-slate-400">
+                No Question Banks saved yet. Import an Excel/XML file in Build Exam Paper or save manual questions to build your permanent Question Bank.
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>);
 }

@@ -2,6 +2,15 @@ import Link from "next/link";
 import TiltCard from "./TiltCard";
 import { Landmark, Briefcase, Shield, Compass, ArrowRight, Check } from "lucide-react";
 
+function getCategoryImage(label = "") {
+  const t = String(label).toLowerCase();
+  if (t.includes("csat") || t.includes("upsc")) return "/images/course-csat.png";
+  if (t.includes("place") || t.includes("campus")) return "/images/course-placement.png";
+  if (t.includes("defen") || t.includes("nda") || t.includes("cds")) return "/images/course-defence.png";
+  if (t.includes("bank") || t.includes("sbi") || t.includes("ibps")) return "/images/course-banking.png";
+  return "/images/hero-campus.png";
+}
+
 export default function CategoryCard({ label, description, path }) {
   const norm = label.toLowerCase();
 
@@ -122,6 +131,16 @@ export default function CategoryCard({ label, description, path }) {
             >
               Exam Track
             </span>
+          </div>
+
+          {/* Category Visual Banner */}
+          <div className="mb-4 rounded-2xl overflow-hidden border border-black/5 dark:border-white/10 aspect-[16/9] bg-slate-100 dark:bg-slate-800 shadow-xs">
+            <img
+              src={getCategoryImage(label)}
+              alt={label}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              loading="lazy"
+            />
           </div>
 
           {/* Subtitle / Kicker */}

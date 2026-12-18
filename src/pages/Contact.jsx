@@ -23,7 +23,7 @@ export default function ContactPage() {
           {/* Header */}
           <div className="text-center max-w-3xl mx-auto">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 text-xs font-bold uppercase tracking-widest mb-4">
-              <Sparkles size={14}/> Get in Touch
+              <Mail size={14}/> Get in Touch
             </div>
             <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Speak with our admissions & mentor team.

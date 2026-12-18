@@ -14,6 +14,44 @@ function getAuthHeaders(extra = {}) {
     };
 }
 // ================= COURSES =================
+export async function createCourseApi(courseData) {
+    const res = await fetch(`${BASE_API_URL}/courses`, {
+        method: "POST",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(courseData),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to create course");
+    }
+    return json.data;
+}
+
+export async function updateCourseApi(id, updates) {
+    const res = await fetch(`${BASE_API_URL}/courses/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(updates),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to update course");
+    }
+    return json.data;
+}
+
+export async function deleteCourseApi(id) {
+    const res = await fetch(`${BASE_API_URL}/courses/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to delete course");
+    }
+    return true;
+}
+
 export async function fetchCourses(category, query) {
     try {
         const params = new URLSearchParams();
@@ -97,9 +135,10 @@ export async function fetchMockTests(category) {
         return getPublishedTests();
     }
 }
-export async function fetchMockTestById(id) {
+export async function fetchMockTestById(id, mode) {
     try {
-        const res = await fetch(`${BASE_API_URL}/mock-tests/${id}`, { cache: "no-store" });
+        const qs = mode ? `?mode=${encodeURIComponent(mode)}` : "";
+        const res = await fetch(`${BASE_API_URL}/mock-tests/${encodeURIComponent(id)}${qs}`, { cache: "no-store" });
         if (!res.ok)
             throw new Error(`Failed to fetch mock test ${id}`);
         const json = await res.json();
@@ -110,9 +149,62 @@ export async function fetchMockTestById(id) {
         return getLocalTestById(id);
     }
 }
-export async function submitMockTest(payload) {
+export async function fetchExamSessionApi(testId) {
     try {
-        const res = await fetch(`${BASE_API_URL}/mock-tests/${payload.testId}/submit`, {
+        const res = await fetch(`${BASE_API_URL}/mock-tests/${encodeURIComponent(testId)}/session`, {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+        });
+        if (res.ok) {
+            const json = await res.json();
+            if (json.success && json.data) return json.data;
+        }
+    } catch (error) {
+        console.warn("fetchExamSessionApi fallback:", error);
+    }
+    if (typeof window !== "undefined") {
+        try {
+            const raw = localStorage.getItem(`gpa_cbt_session_${testId}`);
+            if (raw) return JSON.parse(raw);
+        } catch {}
+    }
+    return null;
+}
+export async function syncExamSessionApi(testId, state) {
+    if (typeof window !== "undefined") {
+        try {
+            localStorage.setItem(`gpa_cbt_session_${testId}`, JSON.stringify({
+                ...state,
+                testId,
+                lastSyncedAt: new Date().toISOString(),
+            }));
+        } catch {}
+    }
+    try {
+        const res = await fetch(`${BASE_API_URL}/mock-tests/${encodeURIComponent(testId)}/session/sync`, {
+            method: "POST",
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify(state),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 429) {
+            return { ok: false, rateLimited: true, retryAfterSeconds: json.retryAfterSeconds || 15 };
+        }
+        if (res.ok && json.success) {
+            return { ok: true, syncedAt: json.syncedAt || json.data?.lastSyncedAt, data: json.data };
+        }
+        return { ok: false, message: json.message };
+    } catch (error) {
+        return { ok: false, offline: true };
+    }
+}
+export async function submitMockTest(arg1, arg2) {
+    const payload = typeof arg1 === "string" ? { ...(arg2 || {}), testId: arg1 } : (arg1 || {});
+    if (typeof window !== "undefined") {
+        try { localStorage.removeItem(`gpa_cbt_session_${payload.testId}`); } catch {}
+    }
+    try {
+        const res = await fetch(`${BASE_API_URL}/mock-tests/${encodeURIComponent(payload.testId)}/submit`, {
             method: "POST",
             headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(payload),
@@ -128,6 +220,8 @@ export async function submitMockTest(payload) {
                 accuracy: json.data.accuracy,
                 timeSpent: json.data.timeSpent,
                 submittedAt: json.data.submittedAt,
+                resultsReleased: json.data.resultsReleased,
+                pendingRelease: json.data.pendingRelease,
             });
             if (typeof window !== "undefined") {
                 localStorage.setItem(`gpa_test_result_${payload.testId}`, JSON.stringify(json.data));
@@ -188,7 +282,10 @@ export async function submitMockTest(payload) {
 export async function fetchMockTestResult(testId, studentId) {
     try {
         const params = studentId ? `?studentId=${encodeURIComponent(studentId)}` : "";
-        const res = await fetch(`${BASE_API_URL}/mock-tests/${testId}/result${params}`, { cache: "no-store" });
+        const res = await fetch(`${BASE_API_URL}/mock-tests/${encodeURIComponent(testId)}/result${params}`, {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+        });
         if (!res.ok)
             throw new Error("Failed to fetch test result");
         const json = await res.json();
@@ -202,6 +299,21 @@ export async function fetchMockTestResult(testId, studentId) {
                 return JSON.parse(stored);
         }
         return null;
+    }
+}
+export async function fetchStudentTestHistoryApi(studentId) {
+    if (!studentId) return [];
+    try {
+        const res = await fetch(`${BASE_API_URL}/mock-tests/history/${encodeURIComponent(studentId)}`, {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Failed to fetch student history");
+        const json = await res.json();
+        return Array.isArray(json.data) ? json.data : [];
+    } catch (error) {
+        console.warn("fetchStudentTestHistoryApi error:", error);
+        return [];
     }
 }
 // ================= TEACHER APIS =================
@@ -273,7 +385,7 @@ export async function fetchTeacherSubmissions(testId) {
         if (!res.ok)
             throw new Error("Failed to fetch submissions");
         const json = await res.json();
-        if (json.data && json.data.length > 0) return json.data;
+        if (json.success && Array.isArray(json.data)) return json.data;
         return clientParticipantsRoster || [];
     }
     catch (error) {
@@ -305,6 +417,84 @@ export async function fetchMockTestParticipants(testId) {
         return [];
     }
 }
+export async function deleteTestAttemptApi(attemptId) {
+    const res = await fetch(`${BASE_API_URL}/mock-tests/attempts/${encodeURIComponent(attemptId)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to delete student result");
+    }
+    return true;
+}
+export async function fetchExamSettingsApi() {
+    try {
+        const res = await fetch(`${BASE_API_URL}/settings/exam`, {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Failed to load exam settings");
+        const json = await res.json();
+        return json.data || { teacherCanReleaseResults: false };
+    } catch (error) {
+        console.warn("fetchExamSettingsApi fallback:", error);
+        return { teacherCanReleaseResults: false };
+    }
+}
+export async function updateExamSettingsApi(settings) {
+    const res = await fetch(`${BASE_API_URL}/settings/exam`, {
+        method: "PUT",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(settings),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to update exam settings");
+    }
+    return json.data;
+}
+export async function fetchQuestionBankApi({ section, stream, q } = {}) {
+    try {
+        const params = new URLSearchParams();
+        if (section && section !== "All") params.set("section", section);
+        if (stream && stream !== "All") params.set("stream", stream);
+        if (q) params.set("q", q);
+        const res = await fetch(`${BASE_API_URL}/teacher/question-bank?${params.toString()}`, {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Failed to fetch Question Bank");
+        const json = await res.json();
+        return Array.isArray(json.data) ? json.data : [];
+    } catch (error) {
+        console.warn("fetchQuestionBankApi error:", error);
+        return [];
+    }
+}
+export async function saveToQuestionBankApi(payload) {
+    const res = await fetch(`${BASE_API_URL}/teacher/question-bank`, {
+        method: "POST",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to save questions to Question Bank");
+    }
+    return json.data;
+}
+export async function deleteQuestionBankItemApi(questionId) {
+    const res = await fetch(`${BASE_API_URL}/teacher/question-bank/${encodeURIComponent(questionId)}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to delete question from Question Bank");
+    }
+    return true;
+}
 // ================= STUDY NOTES =================
 export async function fetchNotes(category) {
     try {
@@ -325,7 +515,7 @@ export async function fetchNotes(category) {
 const DEFAULT_PAYMENT_SETTINGS = {
     upiId: "gyanprapti@okaxis",
     payeeName: "Gyan Prapti Academy",
-    qrImageUrl: "",
+    qrImageUrl: "/images/payment-qr.jpg",
     instructions: "Scan QR using any UPI App (GPay, PhonePe, Paytm, BHIM). After payment, enter the 12-digit UTR / Reference ID below for instant admin verification.",
 };
 

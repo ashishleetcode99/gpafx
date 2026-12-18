@@ -14,4 +14,8 @@ router.get('/payment', settingsController.getPaymentSettings);
 router.post('/payment', requireAuth, requireRole('admin'), settingsController.updatePaymentSettings);
 router.put('/payment', requireAuth, requireRole('admin'), settingsController.updatePaymentSettings);
 
+// Exam & Result Release Permissions (Admin-only toggle, readable by authenticated staff/admin)
+router.get('/exam', requireAuth, settingsController.getExamSettings);
+router.put('/exam', requireAuth, requireRole('admin'), settingsController.updateExamSettings);
+
 export default router;

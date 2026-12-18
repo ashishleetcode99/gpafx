@@ -1,23 +1,39 @@
 "use client";
 
-import { motion, useInView, useSpring, useTransform } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { motion, useInView } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 import { Users, PlayCircle, Trophy, ClipboardCheck } from "lucide-react";
 
 function AnimatedCounter({ value }) {
   const match = value.match(/(\d+)(.*)/);
-  const num = match ? parseInt(match[1], 10) : 0;
+  const target = match ? parseInt(match[1], 10) : 0;
   const suffix = match ? match[2] : "";
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-40px" });
-  const spring = useSpring(0, { stiffness: 55, damping: 20, mass: 1 });
+  const isInView = useInView(ref, { once: true, amount: 0.2 });
+  const [count, setCount] = useState(0);
 
   useEffect(() => {
-    if (isInView) spring.set(num);
-  }, [isInView, spring, num]);
+    if (!isInView) return;
+    let frameId;
+    const duration = 1600;
+    const start = performance.now();
 
-  const display = useTransform(spring, (current) => Math.floor(current) + suffix);
-  return <motion.span ref={ref}>{display}</motion.span>;
+    const step = (now) => {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      // Ease-out cubic for smooth deceleration
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCount(Math.round(eased * target));
+      if (progress < 1) {
+        frameId = requestAnimationFrame(step);
+      }
+    };
+
+    frameId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frameId);
+  }, [isInView, target]);
+
+  return <span ref={ref}>{count}{suffix}</span>;
 }
 
 export default function Stats() {

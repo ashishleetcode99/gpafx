@@ -4,13 +4,15 @@ import Link from "next/link";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { ArrowRight, KeyRound, AlertCircle, CheckCircle2, ShieldCheck, Lock } from "lucide-react";
+import { ArrowRight, KeyRound, AlertCircle, CheckCircle2, ShieldCheck, Lock, Mail, Eye, EyeOff, PlayCircle, BarChart3, Trophy, Users, GraduationCap, Smartphone } from "lucide-react";
 
 export default function LoginPage() {
   const { login, sendOtp, verifyOtpLogin } = useAuth();
   const [authMethod, setAuthMethod] = useState("PASSWORD");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -99,30 +101,86 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#faf7f2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 relative">
+    <div className="flex flex-col min-h-screen bg-gradient-to-br from-[#edf4fc] via-[#f8fafc] to-[#fdf7f5] dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 text-slate-900 dark:text-slate-100 transition-colors duration-200 relative">
       <Navbar />
-      <main className="flex-1 flex flex-col justify-center pt-28 pb-20 px-4 sm:px-6 relative overflow-hidden">
-        <div className="absolute inset-0 bg-grid-subtle opacity-60 pointer-events-none" />
-        <div className="mx-auto w-full max-w-lg relative z-10">
-          <div className="rounded-[32px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-10 shadow-xl shadow-slate-200/50 dark:shadow-black/50">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <p className="text-xs uppercase tracking-[0.24em] text-[#991b1b] dark:text-red-400 font-extrabold whitespace-nowrap">
-                GPA Portal Access
-              </p>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] font-bold shrink-0">
+      <main className="flex-1 flex items-center pt-28 pb-16 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+        <div className="mx-auto w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center relative z-10">
+          {/* Left Side: Brand & Student Visual */}
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+            <div className="sm:col-span-7 space-y-6">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
+                  YOUR GROWTH, OUR MISSION
+                </p>
+                <h1 className="mt-2 text-3xl sm:text-4xl lg:text-[42px] font-black tracking-tight text-[#07162c] dark:text-white leading-[1.12]">
+                  Sign in to <br />
+                  Gyan Prapti <span className="text-[#991b1b] dark:text-red-500">Academy</span>
+                </h1>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Access your courses, take mock tests, and continue your learning journey.
+                </p>
+              </div>
+
+              {/* 4 Mini Feature Icons */}
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { icon: PlayCircle, label: "Learn Anywhere" },
+                  { icon: BarChart3, label: "Track Progress" },
+                  { icon: Trophy, label: "Take Mock Tests" },
+                  { icon: Users, label: "Get Expert Guidance" },
+                ].map((feat) => {
+                  const Icon = feat.icon;
+                  return (
+                    <div
+                      key={feat.label}
+                      className="flex items-center gap-2.5 p-3 rounded-2xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-[#072167]/10 dark:bg-blue-500/15 text-[#072167] dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Icon size={16} />
+                      </div>
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200 leading-tight">
+                        {feat.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-1">
+                <p className="font-serif italic text-xl font-bold text-[#07162c] dark:text-white">
+                  Dream Big... <span className="text-[#991b1b] dark:text-red-400">Achieve Bigger...</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Tall, well-proportioned Student Portrait */}
+            <div className="hidden sm:block sm:col-span-5 h-[380px] rounded-[28px] overflow-hidden border-2 border-white dark:border-slate-800 shadow-xl bg-[#edf4fc]">
+              <img
+                src="/images/hero-campus.png"
+                alt="Gyan Prapti Academy Student"
+                className="w-full h-full object-cover object-top"
+              />
+            </div>
+          </div>
+
+          {/* Right Side: Login Card */}
+          <div className="lg:col-span-5">
+            <div className="rounded-[28px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xl shadow-slate-900/10 dark:shadow-black/50">
+              {/* Top Segmented Tabs matching reference */}
+              <div className="grid grid-cols-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setAuthMethod("PASSWORD");
                     setErrorMsg("");
                   }}
-                  className={`px-2.5 py-1 rounded-lg transition whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-bold transition ${
                     authMethod === "PASSWORD"
-                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                      ? "bg-[#07162c] text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
                   }`}
                 >
-                  Password
+                  <Lock size={14} /> Password Login
                 </button>
                 <button
                   type="button"
@@ -131,16 +189,17 @@ export default function LoginPage() {
                     setOtpStep("ENTER_CONTACT");
                     setErrorMsg("");
                   }}
-                  className={`px-2.5 py-1 rounded-lg transition whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-bold transition ${
                     authMethod === "OTP"
-                      ? "bg-[#991b1b] text-white shadow-xs"
-                      : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                      ? "bg-[#07162c] text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
                   }`}
                 >
-                  OTP Login
+                  <Smartphone size={14} /> OTP Login
                 </button>
               </div>
-            </div>
+
+              <div className="p-6 sm:p-8">
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {authMethod === "PASSWORD" ? "Sign in to your account" : "OTP Verification Login"}
@@ -293,12 +352,21 @@ export default function LoginPage() {
               </div>
             )}
 
-            <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Don&apos;t have an account?{" "}
-              <Link href="/register" className="text-red-600 dark:text-red-400 font-bold hover:underline">
-                Create a student account
+              <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">OR</span>
+                <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+              </div>
+
+              <Link
+                href="/register"
+                className="w-full py-3 rounded-full border border-slate-200 dark:border-slate-700 hover:border-[#072167] dark:hover:border-blue-500 text-slate-800 dark:text-slate-100 font-bold text-xs flex items-center justify-center gap-2 transition"
+              >
+                <GraduationCap size={16} className="text-[#072167] dark:text-blue-400" />
+                <span>Create a Student Account</span>
               </Link>
-            </p>
+              </div>
+            </div>
           </div>
         </div>
       </main>

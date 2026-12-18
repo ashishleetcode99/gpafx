@@ -35,11 +35,13 @@ export default function DashboardSidebar() {
         { href: "/dashboard/teacher/profile", label: "My Profile", icon: <UserCircle size={18}/> },
         { href: "/dashboard/teacher?tab=videos", label: "Assign YouTube Videos", icon: <Video size={18}/> },
         { href: "/dashboard/teacher?tab=builder", label: "Create 120m Test", icon: <PlusCircle size={18}/> },
+        { href: "/dashboard/teacher?tab=question-bank", label: "Question Bank", icon: <BookOpen size={18}/> },
         { href: "/dashboard/teacher?tab=students", label: "Student Scores & Logs", icon: <Users size={18}/> },
     ];
     const adminLinks = [
         { href: "/dashboard/admin", label: "Master Overview", icon: <ShieldCheck size={18}/> },
         { href: "/dashboard/admin?tab=payments", label: "Payments & CRM", icon: <CreditCard size={18}/> },
+        { href: "/dashboard/admin?tab=results", label: "Exam Results", icon: <Award size={18}/> },
         { href: "/dashboard/admin?tab=students", label: "Manage Students", icon: <Users size={18}/> },
         { href: "/dashboard/admin?tab=teachers", label: "Manage Teachers", icon: <Users size={18}/> },
         { href: "/dashboard/admin?tab=design", label: "Design", icon: <Palette size={18}/> },
@@ -50,29 +52,36 @@ export default function DashboardSidebar() {
     ];
     const links = isAdmin ? adminLinks : isTeacher ? teacherLinks : studentLinks;
     const roleName = isAdmin ? "Administrator" : isTeacher ? "Faculty Member" : "Student Aspirant";
+    const userInitials = (() => {
+        const cleaned = String(user?.name || "GPA").replace(/^(dr\.|prof\.|mr\.|ms\.|mrs\.)\s+/i, "").trim();
+        const parts = cleaned.split(/\s+/).filter(Boolean);
+        if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+        return (cleaned.slice(0, 2) || "GP").toUpperCase();
+    })();
+    const hasCustomPhoto = Boolean(user?.profileImage && !String(user.profileImage).includes("dicebear.com"));
     return (<>
       {/* MOBILE TOP BAR FOR DASHBOARD (Phones & Tablets) */}
-      <div className="md:hidden sticky top-0 z-40 w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between shadow-sm">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full overflow-hidden bg-white p-0.5 border border-slate-200 dark:border-slate-700">
+      <div className="md:hidden sticky top-0 z-40 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+        <Link href="/" className="flex items-center gap-2 min-w-0">
+          <div className="w-8 h-8 rounded-full overflow-hidden bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0">
             <img src="/gpa-logo-clean.png" alt="GPA Logo" className="w-full h-full object-contain rounded-full"/>
           </div>
-          <div>
-            <span className="text-sm font-black leading-none">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-sm font-black leading-none shrink-0">
               <span className="text-[#072167] dark:text-[#1d4ed8]">G</span><span className="text-[#991b1b] dark:text-[#b91c1c]">PA</span>
             </span>
-            <span className="text-[10px] ml-1.5 font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 truncate max-w-[115px] sm:max-w-none">
               {roleName}
             </span>
           </div>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button type="button" onClick={toggleTheme} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="Toggle Light / Dark">
             {theme === "light" ? <Sun size={17} className="text-amber-500"/> : <Moon size={17} className="text-blue-400"/>}
           </button>
 
-          <button type="button" onClick={() => setIsMobileOpen(!isMobileOpen)} className="p-2 rounded-xl bg-slate-900 dark:bg-red-600 text-white" title="Open Menu">
+          <button type="button" onClick={() => setIsMobileOpen(!isMobileOpen)} className="p-2 rounded-xl bg-[#072167] dark:bg-red-600 text-white" title="Open Menu">
             {isMobileOpen ? <X size={18}/> : <Menu size={18}/>}
           </button>
         </div>
@@ -80,18 +89,22 @@ export default function DashboardSidebar() {
 
       {/* MOBILE SLIDE-OUT DRAWER */}
       {isMobileOpen && (<div className="md:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end">
-          <div className="bg-white dark:bg-slate-900 rounded-t-[32px] border-t border-slate-200 dark:border-slate-800 p-6 space-y-4 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-red-600 text-white font-bold flex items-center justify-center text-sm shadow">
-                  {user?.name ? user.name.slice(0, 2).toUpperCase() : "GP"}
-                </div>
-                <div>
-                  <div className="text-sm font-black text-slate-900 dark:text-white">{user?.name || "GPA Member"}</div>
-                  <div className="text-xs text-slate-400">{user?.email || "member@gpa.in"}</div>
+          <div className="bg-white dark:bg-slate-900 rounded-t-[28px] border-t border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3 min-w-0">
+                {hasCustomPhoto ? (
+                  <img src={user.profileImage} alt={user?.name || "Profile"} className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow"/>
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#072167] to-[#991b1b] text-white font-bold flex items-center justify-center text-sm shadow shrink-0">
+                    {userInitials}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-slate-900 dark:text-white truncate">{user?.name || "GPA Member"}</div>
+                  <div className="text-xs text-slate-400 truncate">{user?.email || "member@gpa.in"}</div>
                 </div>
               </div>
-              <button onClick={() => setIsMobileOpen(false)} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">
+              <button onClick={() => setIsMobileOpen(false)} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">
                 <X size={18}/>
               </button>
             </div>
@@ -173,9 +186,13 @@ export default function DashboardSidebar() {
 
           <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 to-[#00154D] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow">
-                {user?.name ? user.name.slice(0, 2).toUpperCase() : "GP"}
-              </div>
+              {hasCustomPhoto ? (
+                <img src={user.profileImage} alt={user?.name || "Profile"} className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow"/>
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#072167] to-[#991b1b] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow">
+                  {userInitials}
+                </div>
+              )}
               <div className="truncate">
                 <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{user?.name || "GPA Member"}</p>
                 <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">{user?.email || "member@gpa.in"}</p>

@@ -158,6 +158,36 @@ const notificationSchema = new mongoose.Schema({
   createdAt: { type: String, default: () => new Date().toISOString() }
 }, schemaOptions);
 
+const questionBankItemSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  bankId: { type: String, default: 'default_bank', index: true },
+  bankTitle: { type: String, default: 'GPA Question Bank' },
+  stream: { type: String, default: 'General' },
+  subject: { type: String, default: 'General' },
+  section: { type: String, default: 'General' },
+  text: { type: String, required: true },
+  optionA: { type: String, default: '' },
+  optionB: { type: String, default: '' },
+  optionC: { type: String, default: '' },
+  optionD: { type: String, default: '' },
+  correct: { type: Number, default: 0 },
+  marks: { type: Number, default: 1 },
+  negativeMarks: { type: Number, default: 0.25 },
+  explanation: { type: String, default: '' },
+  imageUrl: { type: String, default: '' },
+  source: { type: String, default: 'manual' },
+  createdBy: { type: String, default: 'tch_1' },
+  createdByName: { type: String, default: 'Faculty Member' },
+  createdByEmail: { type: String, default: '' },
+  updatedByName: { type: String, default: 'Faculty Member' },
+  createdAt: { type: String, default: () => new Date().toISOString() },
+  updatedAt: { type: String, default: () => new Date().toISOString() }
+}, schemaOptions);
+
+const examSettingsSchema = new mongoose.Schema({
+  teacherCanReleaseResults: { type: Boolean, default: false }
+}, schemaOptions);
+
 export const User = mongoose.model('User', userSchema);
 export const Course = mongoose.model('Course', courseSchema);
 export const MockTest = mongoose.model('MockTest', mockTestSchema);
@@ -170,3 +200,5 @@ export const ExamCategory = mongoose.model('ExamCategory', examCategorySchema);
 export const ContactMessage = mongoose.model('ContactMessage', contactMessageSchema);
 export const PaymentSettings = mongoose.model('PaymentSettings', paymentSettingsSchema);
 export const Notification = mongoose.model('Notification', notificationSchema);
+export const QuestionBankItem = mongoose.model('QuestionBankItem', questionBankItemSchema);
+export const ExamSettings = mongoose.model('ExamSettings', examSettingsSchema);

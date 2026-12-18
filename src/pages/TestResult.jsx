@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { mockTestsData } from "@/data/mock-data";
 import { getTestById } from "@/utils/content-store";
+import { useAuth } from "@/context/AuthContext";
+import { fetchMockTestById, fetchMockTestResult } from "@/api/apiClient";
 import {
   CheckCircle,
   XCircle,
@@ -19,40 +21,43 @@ import {
   ArrowRight,
   BarChart2,
   Share2,
+  Lock,
+  RefreshCw,
 } from "lucide-react";
 
 export default function ResultPage({ params }) {
   const resolvedParams = params ?? null;
   const id = resolvedParams?.id || mockTestsData[0]?.id;
-  const test = getTestById(id) || mockTestsData.find((t) => t.id === id) || mockTestsData[0];
+  const { user } = useAuth();
+  const [test, setTest] = useState(() => getTestById(id) || mockTestsData.find((t) => t.id === id) || mockTestsData[0]);
   const [resultData, setResultData] = useState(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(`gpa_test_result_${test.id}`);
-      if (stored) {
-        setResultData(JSON.parse(stored));
-      } else {
-        // Default score demonstration if directly accessed
-        setResultData({
-          testTitle: test.title,
-          totalQuestions: test.questions.length,
-          correctCount: 8,
-          wrongCount: 2,
-          answeredCount: 10,
-          score: 7.5,
-          totalScore: 7.5,
-          totalMarks: test.totalMarks,
-          timeSpent: Math.round((test.duration || 120) * 60 * 0.55),
-          violations: 0,
-          violationTerminated: false,
-          selectedAnswers: { 0: 0, 1: 1, 2: 0, 3: 0, 4: 0, 5: 1, 6: 0, 7: 2, 8: 1, 9: 0 },
-        });
+    let active = true;
+    fetchMockTestById(id).then((remoteTest) => {
+      if (active && remoteTest && remoteTest.questions?.length) {
+        setTest(remoteTest);
       }
-    } catch {
-      // fallback
-    }
-  }, [test]);
+    });
+
+    const loadResult = async () => {
+      const serverResult = await fetchMockTestResult(id, user?.email || user?.id);
+      if (active && serverResult) {
+        setResultData(serverResult);
+        try { localStorage.setItem(`gpa_test_result_${id}`, JSON.stringify(serverResult)); } catch {}
+        return;
+      }
+      try {
+        const stored = localStorage.getItem(`gpa_test_result_${id}`);
+        if (active && stored) {
+          setResultData(JSON.parse(stored));
+          return;
+        }
+      } catch {}
+    };
+    loadResult();
+    return () => { active = false; };
+  }, [id, user?.email, user?.id]);
 
   if (!resultData) return null;
 
@@ -70,6 +75,67 @@ export default function ResultPage({ params }) {
     const secs = seconds % 60;
     return `${mins}m ${secs}s`;
   };
+
+  const isStaff = user?.role === "teacher" || user?.role === "admin";
+  const isHeldPendingRelease = !isStaff && (resultData.resultsReleased === false || resultData.pendingRelease === true);
+
+  if (isHeldPendingRelease) {
+    return (
+      <div className="min-h-screen bg-[#fbf8f3] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 sm:p-6">
+        <div className="max-w-xl w-full rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-7 sm:p-10 shadow-xl text-center space-y-6">
+          <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+            <Lock size={28} />
+          </div>
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold uppercase tracking-wider mb-3">
+              <CheckCircle size={13} /> Attempt Submitted &amp; Recorded in Database
+            </span>
+            <h1 className="text-2xl font-black text-[#07162c] dark:text-white">{test.title}</h1>
+            <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Your exam answers have been sent to your Faculty and Admin Examination Cell. Your net score, section-wise marks, and step-by-step solution keys will be unlocked once the result is released.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs">
+            <div>
+              <p className="text-slate-400 font-bold uppercase text-[10px]">Attempted</p>
+              <p className="mt-1 font-black text-slate-900 dark:text-white">{resultData.answeredCount ?? 0} / {resultData.totalQuestions || test.questions.length}</p>
+            </div>
+            <div>
+              <p className="text-slate-400 font-bold uppercase text-[10px]">Time Taken</p>
+              <p className="mt-1 font-black text-slate-900 dark:text-white">{formatDuration(resultData.timeSpent || 0)}</p>
+            </div>
+            <div>
+              <p className="text-slate-400 font-bold uppercase text-[10px]">Proctor Status</p>
+              <p className="mt-1 font-black text-emerald-600">{(resultData.violations || 0) === 0 ? "Clean" : `${resultData.violations} Warnings`}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const refreshed = await fetchMockTestResult(id, user?.email || user?.id);
+                if (refreshed) {
+                  setResultData(refreshed);
+                  try { localStorage.setItem(`gpa_test_result_${id}`, JSON.stringify(refreshed)); } catch {}
+                }
+              }}
+              className="w-full sm:flex-1 py-3 rounded-xl bg-[#072167] hover:bg-[#0b2e8a] text-white font-bold text-xs flex items-center justify-center gap-2 transition"
+            >
+              <RefreshCw size={14} /> Check Release Status
+            </button>
+            <Link
+              href="/dashboard/student?tab=tests"
+              className="w-full sm:flex-1 py-3 rounded-xl border border-slate-300 dark:border-slate-700 font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+            >
+              <ArrowLeft size={14} /> Student Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans pb-24 transition-colors">
@@ -183,6 +249,39 @@ export default function ResultPage({ params }) {
           </Link>
         </div>
 
+        {/* Section-Wise Score Breakdown (if available) */}
+        {Array.isArray(resultData.sectionResults) && resultData.sectionResults.length > 0 && (
+          <div className="mb-10 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm overflow-x-auto">
+            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-4">
+              Section-Wise Performance Summary
+            </h2>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase">
+                <tr>
+                  <th className="px-4 py-2.5 rounded-l-xl">Section</th>
+                  <th className="px-3 py-2.5 text-center">Questions</th>
+                  <th className="px-3 py-2.5 text-center">Answered</th>
+                  <th className="px-3 py-2.5 text-center text-emerald-600">Correct</th>
+                  <th className="px-3 py-2.5 text-center text-red-600">Wrong</th>
+                  <th className="px-4 py-2.5 text-right rounded-r-xl">Net Score</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {resultData.sectionResults.map((sec) => (
+                  <tr key={sec.sectionId}>
+                    <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">{sec.sectionName}</td>
+                    <td className="px-3 py-3 text-center font-mono">{sec.total}</td>
+                    <td className="px-3 py-3 text-center font-mono">{sec.answered}</td>
+                    <td className="px-3 py-3 text-center font-mono font-bold text-emerald-600">{sec.correct}</td>
+                    <td className="px-3 py-3 text-center font-mono font-bold text-red-600">{sec.wrong}</td>
+                    <td className="px-4 py-3 text-right font-mono font-black text-slate-900 dark:text-white">{sec.score}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {/* Detailed Question Review & Step-by-Step Solutions */}
         <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-10 shadow-xl shadow-slate-200/50 dark:shadow-black/40">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 dark:border-slate-800 mb-8 gap-4">
@@ -203,11 +302,15 @@ export default function ResultPage({ params }) {
             {test.questions.map((q, idx) => {
               const selected = resultData.selectedAnswers?.[idx];
               const isUnattempted = selected === undefined || selected === "";
+              const qOptions = Array.isArray(q.options) && q.options.length > 0
+                ? q.options
+                : [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean);
+              const correctIdx = q.correctAnswer !== undefined ? q.correctAnswer : q.correct;
               let isCorrect = false;
 
               if (!isUnattempted) {
                 if (typeof selected === "number") {
-                  isCorrect = selected === q.correctAnswer;
+                  isCorrect = selected === correctIdx;
                 } else if (typeof selected === "string" && q.blankAnswer) {
                   isCorrect = selected.trim().toLowerCase() === q.blankAnswer.toLowerCase();
                 }
@@ -220,7 +323,7 @@ export default function ResultPage({ params }) {
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Question {idx + 1} • {q.sectionName || test.subject}
+                      Question {idx + 1} • {q.sectionName || q.section || test.subject}
                     </span>
                     {isUnattempted ? (
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
@@ -228,25 +331,31 @@ export default function ResultPage({ params }) {
                       </span>
                     ) : isCorrect ? (
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center gap-1 border border-emerald-200 dark:border-emerald-500/30">
-                        <CheckCircle size={13} /> Correct (+1.0)
+                        <CheckCircle size={13} /> Correct (+{q.marks || 1})
                       </span>
                     ) : (
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400 flex items-center gap-1 border border-red-200 dark:border-red-500/30">
-                        <XCircle size={13} /> Incorrect (-0.25)
+                        <XCircle size={13} /> Incorrect (-{q.negativeMarks ?? 0.25})
                       </span>
                     )}
                   </div>
 
                   {/* Question Text */}
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-relaxed">
-                    {q.question}
+                    {q.question || q.text}
                   </h3>
 
+                  {q.imageUrl && (
+                    <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-md">
+                      <img src={q.imageUrl} alt={`Question ${idx + 1} diagram`} className="max-h-56 w-auto rounded-lg object-contain" />
+                    </div>
+                  )}
+
                   {/* Options Grid */}
-                  {q.options && q.options.length > 0 ? (
+                  {qOptions && qOptions.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-                      {q.options.map((opt, optIdx) => {
-                        const isOptionCorrect = optIdx === q.correctAnswer;
+                      {qOptions.map((opt, optIdx) => {
+                        const isOptionCorrect = optIdx === correctIdx;
                         const isUserChoice = selected === optIdx;
 
                         let style = "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300";
@@ -286,7 +395,7 @@ export default function ResultPage({ params }) {
                   {q.explanation && (
                     <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs space-y-1">
                       <p className="font-bold text-amber-900 dark:text-amber-400 flex items-center gap-1.5">
-                        <Sparkles size={14} /> Faculty Explanation & Mathematical Logic:
+                        <BookOpen size={14} /> Faculty Explanation & Mathematical Logic:
                       </p>
                       <p className="text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
                         {q.explanation}

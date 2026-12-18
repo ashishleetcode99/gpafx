@@ -105,7 +105,7 @@ export default function NotificationBell() {
       case "system":
         return <ShieldAlert size={16} className="text-purple-500" />;
       default:
-        return <Sparkles size={16} className="text-red-500" />;
+        return <Bell size={16} className="text-red-500" />;
     }
   };
 

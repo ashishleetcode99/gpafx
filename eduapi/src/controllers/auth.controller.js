@@ -445,11 +445,43 @@ export const updateProfile = (req, res) => {
     }
 
     // Whitelist editable fields — never allow role, banned, or passwordHash override here
-    const allowed = ['name', 'phone', 'city', 'state', 'bio', 'targetExam', 'qualification', 'designation', 'subject', 'experienceYears', 'linkedin', 'profileImage', 'avatar'];
+    const allowed = [
+      'name',
+      'phone',
+      'city',
+      'state',
+      'bio',
+      'profileImage',
+      'avatar',
+      'avatarTone',
+      'qualification',
+      'designation',
+      'subject',
+      'department',
+      'experienceYears',
+      'specialization',
+      'batches',
+      'officeHours',
+      'facultyCode',
+      'linkedin',
+      'youtubeChannel',
+      'achievements',
+      'targetExam',
+      'batch',
+      'rollNumber',
+      'studyGoalHours',
+      'parentName',
+      'parentPhone',
+    ];
     const safePatch = {};
     for (const key of allowed) {
       if (req.body && req.body[key] !== undefined) {
-        safePatch[key] = req.body[key];
+        if (key === 'name' && !String(req.body[key]).trim()) {
+          return res.status(400).json({ success: false, message: 'Full name cannot be empty.' });
+        }
+        safePatch[key] = typeof req.body[key] === 'string' && key !== 'profileImage' && key !== 'avatar'
+          ? req.body[key].trim()
+          : req.body[key];
       }
     }
 

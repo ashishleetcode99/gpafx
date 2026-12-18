@@ -143,7 +143,7 @@ export default function CourseDetailsPage({ params }) {
           <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-8 space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-black uppercase tracking-wider border border-red-200 dark:border-red-500/20">
-                <Sparkles size={14} /> Official GPA Comprehensive Course Series
+                <GraduationCap size={14} /> Official GPA Comprehensive Course Series
               </div>
 
               <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">

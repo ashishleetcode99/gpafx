@@ -1,12 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { freeNotes, GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
-import { Sparkles, X, Play, ArrowRight, Layers, CheckCircle2, FileText } from "lucide-react";
+import { GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
+import { getFeaturedVideos } from "@/utils/content-store";
+import { BookOpen, X, Play, ArrowRight, Layers, CheckCircle2, FileText } from "lucide-react";
 export default function FreeNotes() {
     const [activeLectureIndex, setActiveLectureIndex] = useState(0);
     const [playingVideo, setPlayingVideo] = useState(null);
+    const [videos, setVideos] = useState(() => getFeaturedVideos());
+
+    useEffect(() => {
+        const refresh = () => setVideos(getFeaturedVideos());
+        window.addEventListener("gpa-content-updated", refresh);
+        return () => window.removeEventListener("gpa-content-updated", refresh);
+    }, []);
     const handlePlayVideo = (note) => {
+        if (note.channelUrl && !note.youtubeEmbedId) {
+            window.open(note.channelUrl, "_blank", "noopener,noreferrer");
+            return;
+        }
         setActiveLectureIndex(0);
         setPlayingVideo({
             title: note.title,
@@ -25,7 +37,7 @@ export default function FreeNotes() {
         <div className="mb-14 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-black uppercase tracking-widest mb-3">
-              <Sparkles size={14}/> Official GPA E-Library
+              <BookOpen size={14}/> Official GPA E-Library
             </div>
             <h2 className="text-3xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
               Featured Video Lectures & Study Materials
@@ -40,13 +52,13 @@ export default function FreeNotes() {
 
         {/* 3 Featured Video Playlists Grid with High-Res Thumbnails */}
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {freeNotes.slice(0, 3).map((note) => {
-            const isVideo = note.type === "VIDEO";
+          {videos.slice(0, 5).map((note) => {
+            const thumb = note.thumbnailUrl || (note.youtubeEmbedId ? `https://i.ytimg.com/vi/${note.youtubeEmbedId}/hqdefault.jpg` : "");
             return (<div key={note.id || note.title} className="rounded-[32px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xl shadow-slate-200/40 dark:shadow-black/40 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:border-red-300 dark:hover:border-red-500/40 group">
                 <div>
                   {/* YouTube Thumbnail Header */}
-                  {note.thumbnailUrl ? (<button type="button" onClick={() => handlePlayVideo(note)} aria-label={`Play ${note.title}`} className="relative aspect-video w-full overflow-hidden bg-slate-900 cursor-pointer block text-left">
-                      <img src={note.thumbnailUrl} alt={note.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"/>
+                  {thumb ? (<button type="button" onClick={() => handlePlayVideo(note)} aria-label={`Play ${note.title}`} className="relative aspect-video w-full overflow-hidden bg-slate-900 cursor-pointer block text-left">
+                      <img src={thumb} alt={note.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"/>
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-center justify-center">
                         <div className="w-12 h-12 rounded-full bg-red-600 text-white flex items-center justify-center shadow-xl shadow-red-600/50 transform group-hover:scale-110 transition-all duration-300">
                           <Play size={20} className="ml-1" fill="white"/>

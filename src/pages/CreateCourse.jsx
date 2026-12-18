@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { BookOpen, CheckCircle2, PlusCircle } from "lucide-react";
 import { ExamCategory, CourseLevel } from "@/utils/types";
+import { createCourseApi } from "@/api/apiClient";
+import { getFeaturedCourses, setFeaturedCourses } from "@/utils/content-store";
 export default function CreateCoursePage() {
     const [title, setTitle] = useState("");
     const [category, setCategory] = useState(ExamCategory.BANKING);
@@ -9,13 +11,15 @@ export default function CreateCoursePage() {
     const [duration, setDuration] = useState("");
     const [description, setDescription] = useState("");
     const [success, setSuccess] = useState(false);
-    const handleSubmit = (e) => {
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+    const handleSubmit = async (e) => {
         e.preventDefault();
         if (!title || !price || !duration)
             return;
-        
+        setError("");
+        setSaving(true);
         const newCourse = {
-            id: `course_${Date.now()}`,
             slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
             title,
             category,
@@ -30,14 +34,21 @@ export default function CreateCoursePage() {
             isPublished: true,
             highlights: ["Structured video syllabus", "Formula breakdown & notes", "120-minute CBT mocks included"],
         };
-        mockCourses.unshift(newCourse);
-
-        setSuccess(true);
-        setTitle("");
-        setPrice("");
-        setDuration("");
-        setDescription("");
-        setTimeout(() => setSuccess(false), 4000);
+        try {
+            const saved = await createCourseApi(newCourse);
+            const existing = getFeaturedCourses();
+            setFeaturedCourses([saved || newCourse, ...existing]);
+            setSuccess(true);
+            setTitle("");
+            setPrice("");
+            setDuration("");
+            setDescription("");
+            setTimeout(() => setSuccess(false), 4000);
+        } catch (err) {
+            setError(err?.message || "Failed to save course to database.");
+        } finally {
+            setSaving(false);
+        }
     };
     return (<div className="max-w-3xl mx-auto space-y-6 pb-12">
       <div>
@@ -54,7 +65,10 @@ export default function CreateCoursePage() {
 
       <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 md:p-8 shadow-xl shadow-slate-100 dark:shadow-black/30">
         {success && (<div className="mb-5 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-500/20 flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400"/> Course draft saved. It will appear in Manage Courses.
+            <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400"/> Course saved to database. It will appear in Manage Courses &amp; Public Courses.
+          </div>)}
+        {error && (<div className="mb-5 p-3 rounded-2xl bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 text-xs font-bold border border-red-200 dark:border-red-500/20">
+            {error}
           </div>)}
 
         <form onSubmit={handleSubmit} className="space-y-4">

@@ -129,13 +129,18 @@ const noteSchema = new mongoose.Schema({
 }, schemaOptions);
 
 const marqueeSchema = new mongoose.Schema({
-  id: { type: String, required: true, unique: true },
-  text: { type: String, required: true }
+  id: { type: String },
+  title: { type: String, default: '' },
+  text: { type: String, default: '' },
+  badge: { type: String, default: '' }
 }, schemaOptions);
 
 const examCategorySchema = new mongoose.Schema({
-  id: { type: String, required: true, unique: true },
-  title: { type: String, required: true }
+  id: { type: String },
+  label: { type: String, default: '' },
+  title: { type: String, default: '' },
+  description: { type: String, default: '' },
+  path: { type: String, default: '' }
 }, schemaOptions);
 
 const contactMessageSchema = new mongoose.Schema({

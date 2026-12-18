@@ -37,24 +37,45 @@ class DatabaseStore {
       await connectMongoDB();
       this.mongoConnected = true;
 
-      // Check if MongoDB has existing data, otherwise seed it from seedData
-      const userCount = await User.countDocuments();
-      if (userCount === 0) {
-        console.log('🌱 MongoDB database is empty. Seeding initial collections into MongoDB Atlas...');
-        
-        if (this.data.users?.length) await User.insertMany(this.data.users);
-        if (this.data.courses?.length) await Course.insertMany(this.data.courses);
-        if (this.data.mockTests?.length) await MockTest.insertMany(this.data.mockTests);
-        if (this.data.enrollments?.length) await Enrollment.insertMany(this.data.enrollments);
-        if (this.data.teacherVideos?.length) await TeacherVideo.insertMany(this.data.teacherVideos);
-        if (this.data.notes?.length) await Note.insertMany(this.data.notes);
-        if (this.data.marquee?.length) await MarqueeItem.insertMany(this.data.marquee);
-        if (this.data.categories?.length) await ExamCategory.insertMany(this.data.categories);
-        if (this.data.paymentSettings) await PaymentSettings.findOneAndUpdate({}, { $set: this.data.paymentSettings }, { upsert: true });
-        if (this.data.questionBank?.length) await QuestionBankItem.insertMany(this.data.questionBank);
-        if (this.data.examSettings) await ExamSettings.findOneAndUpdate({}, { $set: this.data.examSettings }, { upsert: true });
+      const stripMeta = (doc) => {
+        if (!doc || typeof doc !== 'object') return doc;
+        const { _id, __v, ...rest } = doc;
+        return rest;
+      };
 
-        console.log('✅ Initial seed data migrated to MongoDB Atlas successfully!');
+      const seedIfEmpty = async (Model, docs, label) => {
+        try {
+          if (!Array.isArray(docs) || docs.length === 0) return;
+          const count = await Model.countDocuments();
+          if (count === 0) {
+            await Model.insertMany(docs.map(stripMeta), { ordered: false });
+            console.log(`🌱 Seeded ${docs.length} ${label} document(s) into MongoDB Atlas.`);
+          }
+        } catch (seedErr) {
+          console.warn(`⚠️ Partial/deferred seed for ${label}:`, seedErr.message);
+        }
+      };
+
+      // Idempotent per-collection seed so empty or partially-seeded Atlas DBs recover cleanly
+      await Promise.all([
+        seedIfEmpty(User, this.data.users, 'users'),
+        seedIfEmpty(Course, this.data.courses, 'courses'),
+        seedIfEmpty(MockTest, this.data.mockTests, 'mockTests'),
+        seedIfEmpty(Enrollment, this.data.enrollments, 'enrollments'),
+        seedIfEmpty(TestAttempt, this.data.testAttempts, 'testAttempts'),
+        seedIfEmpty(TeacherVideo, this.data.teacherVideos, 'teacherVideos'),
+        seedIfEmpty(Note, this.data.notes, 'notes'),
+        seedIfEmpty(MarqueeItem, this.data.marquee, 'marquee'),
+        seedIfEmpty(ExamCategory, this.data.categories, 'categories'),
+        seedIfEmpty(QuestionBankItem, this.data.questionBank, 'questionBank'),
+        seedIfEmpty(Notification, this.data.notifications, 'notifications'),
+      ]);
+
+      if (this.data.paymentSettings && (await PaymentSettings.countDocuments()) === 0) {
+        await PaymentSettings.findOneAndUpdate({}, { $set: stripMeta(this.data.paymentSettings) }, { upsert: true });
+      }
+      if (this.data.examSettings && (await ExamSettings.countDocuments()) === 0) {
+        await ExamSettings.findOneAndUpdate({}, { $set: stripMeta(this.data.examSettings) }, { upsert: true });
       }
 
       // Load latest documents from MongoDB
@@ -72,7 +93,8 @@ class DatabaseStore {
         contacts,
         paymentSettingsDoc,
         questionBankDocs,
-        examSettingsDoc
+        examSettingsDoc,
+        notificationDocs
       ] = await Promise.all([
         User.find({}).lean(),
         Course.find({}).lean(),
@@ -86,25 +108,27 @@ class DatabaseStore {
         ContactMessage.find({}).lean(),
         PaymentSettings.findOne({}).lean(),
         QuestionBankItem.find({}).lean(),
-        ExamSettings.findOne({}).lean()
+        ExamSettings.findOne({}).lean(),
+        Notification.find({}).lean()
       ]);
 
-      if (users.length) this.data.users = users;
-      if (courses.length) this.data.courses = courses;
-      if (mockTests.length) this.data.mockTests = mockTests;
-      if (enrollments.length) this.data.enrollments = enrollments;
-      if (testAttempts.length) this.data.testAttempts = testAttempts;
-      if (teacherVideos.length) this.data.teacherVideos = teacherVideos;
-      if (notes.length) this.data.notes = notes;
-      if (marquee.length) this.data.marquee = marquee;
-      if (categories.length) this.data.categories = categories;
-      if (contacts.length) this.data.contacts = contacts;
-      if (paymentSettingsDoc) this.data.paymentSettings = paymentSettingsDoc;
-      if (questionBankDocs.length) this.data.questionBank = questionBankDocs;
+      if (users.length) this.data.users = users.map(stripMeta);
+      if (courses.length) this.data.courses = courses.map(stripMeta);
+      if (mockTests.length) this.data.mockTests = mockTests.map(stripMeta);
+      if (enrollments.length) this.data.enrollments = enrollments.map(stripMeta);
+      if (testAttempts.length) this.data.testAttempts = testAttempts.map(stripMeta);
+      if (teacherVideos.length) this.data.teacherVideos = teacherVideos.map(stripMeta);
+      if (notes.length) this.data.notes = notes.map(stripMeta);
+      if (marquee.length) this.data.marquee = marquee.map(stripMeta);
+      if (categories.length) this.data.categories = categories.map(stripMeta);
+      if (contacts.length) this.data.contacts = contacts.map(stripMeta);
+      if (paymentSettingsDoc) this.data.paymentSettings = stripMeta(paymentSettingsDoc);
+      if (questionBankDocs.length) this.data.questionBank = questionBankDocs.map(stripMeta);
       if (examSettingsDoc) this.data.examSettings = { teacherCanReleaseResults: Boolean(examSettingsDoc.teacherCanReleaseResults) };
+      if (notificationDocs.length) this.data.notifications = notificationDocs.map(stripMeta);
 
       this.save();
-      console.log(`✅ State synchronized with MongoDB Atlas! (${users.length} Users, ${courses.length} Courses, ${mockTests.length} Tests)`);
+      console.log(`✅ State synchronized with MongoDB Atlas! (${users.length} Users, ${courses.length} Courses, ${mockTests.length} Tests, ${questionBankDocs.length} QB Items)`);
     } catch (err) {
       console.warn('⚠️ MongoDB sync failed or deferred:', err.message);
     }

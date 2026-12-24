@@ -399,7 +399,9 @@ export const createMockTest = (req, res) => {
     // A reused id would hide one test behind the other
     const testId = payload.id && !db.getMockTestById(payload.id) ? payload.id : `test_${Date.now()}`;
     const testCode = payload.testCode || `GPA-TEST-${String((db.getMockTests()?.length || 0) + 1).padStart(3, '0')}`;
-    const slug = payload.slug || payload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const wantedSlug = String(payload.slug || payload.title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    let slug = wantedSlug;
+    for (let n = 2; db.getMockTestById(slug); n++) slug = `${wantedSlug}-${n}`;
     const holdResults = payload.holdResults !== undefined ? Boolean(payload.holdResults) : true;
     const resultsReleased = payload.resultsReleased !== undefined 
       ? Boolean(payload.resultsReleased) 

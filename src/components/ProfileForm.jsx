@@ -3,6 +3,7 @@ import { getInitials } from "@/utils/initials";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuth, getStoredToken } from "@/context/AuthContext";
+import { saveLogin } from "@/utils/authSession";
 import { getProfileExtra, setProfileExtra } from "@/utils/content-store";
 import { avatarUrl } from "@/utils/avatar";
 import { compressImageFile } from "@/utils/images";
@@ -343,6 +344,7 @@ export default function ProfileForm({ role }) {
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Could not update password.");
       }
+      saveLogin(user, json.token); // the old login stopped working with the old password
       setPwdStatus({ type: "success", text: "Password updated successfully." });
       if (user.mustChangePassword) {
         keepEdits.current = true;

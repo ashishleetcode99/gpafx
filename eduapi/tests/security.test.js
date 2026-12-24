@@ -194,6 +194,26 @@ test('a job application is refused when the database is not connected', async ()
   assert.equal((await call('POST', '/careers', { body })).status, 503);
 });
 
+test('changing the password signs out other devices and keeps this one', async () => {
+  const carol = { ...user('carol', 'student'), passwordHash: hashPassword('Old-pass-1') };
+  db.data.users.push(carol);
+  tokens.carol = signToken(carol);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const changed = await call('POST', '/auth/change-password', { as: 'carol', body: { currentPassword: 'Old-pass-1', newPassword: 'New-pass-22' } });
+  assert.equal(changed.status, 200);
+  assert.equal((await call('GET', '/auth/me', { as: 'carol' })).status, 401);
+  tokens.carol = changed.token;
+  assert.equal((await call('GET', '/auth/me', { as: 'carol' })).status, 200);
+});
+
+test('a new test cannot take the address of an existing one', async () => {
+  const body = { title: 'Held', slug: 'held', questions: structuredClone(paper('x', false).questions) };
+  const made = await call('POST', '/mock-tests', { as: 'teach', body });
+  assert.equal(made.status, 201);
+  assert.notEqual(made.data.slug, 'held');
+  assert.equal(db.getMockTestById('held').id, 'held');
+});
+
 test('the old default passwords do not work in production and can be replaced', async () => {
   const [oldAdmin] = RETIRED_PASSWORDS;
   const env = { ...process.env };

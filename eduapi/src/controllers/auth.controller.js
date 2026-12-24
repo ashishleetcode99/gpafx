@@ -267,7 +267,10 @@ export const changePassword = (req, res) => {
       });
     }
 
-    db.updateUser(user.id, { passwordHash: hashPassword(newPassword), mustChangePassword: false });
+    // Signs out every other device; this one carries on with a new token
+    db.updateUser(user.id, { passwordHash: hashPassword(newPassword), mustChangePassword: false, sessionsValidFrom: Date.now() });
+    const token = signToken(user);
+    setSessionCookie(res, token);
     recordAuditLog({
       action: 'AUTH_PASSWORD_CHANGED',
       actorId: user.id,
@@ -275,7 +278,7 @@ export const changePassword = (req, res) => {
       details: 'Password updated by user',
     });
 
-    return res.json({ success: true, message: 'Password updated successfully.' });
+    return res.json({ success: true, message: 'Password updated successfully.', token });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

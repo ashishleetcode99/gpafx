@@ -510,7 +510,8 @@ class DatabaseStore {
 
   // ================= MOCK TESTS =================
   getMockTests() { return this.data.mockTests; }
-  getMockTestById(id) { return this.data.mockTests.find(t => t.id === id || t.slug === id); }
+  // An exact id wins, so one test's slug can never stand in for another test
+  getMockTestById(id) { return this.data.mockTests.find(t => t.id === id) || this.data.mockTests.find(t => t.slug === id); }
   
   addMockTest(test) {
     this.data.mockTests.unshift(test);

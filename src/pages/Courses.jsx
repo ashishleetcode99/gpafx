@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CourseCard from "@/components/CourseCard";
-import { getFeaturedCourses } from "@/utils/content-store";
+import { isOnSale } from "@/utils/courses";
 import { fetchCourses } from "@/api/apiClient";
 import { Search, BookOpen, Filter, ArrowUpDown, X, Check } from "lucide-react";
 
@@ -38,25 +38,20 @@ export default function CoursesPage() {
   const levels = ["All", "BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
   // Filter & sort
-  const [courses, setCourses] = useState(() => getFeaturedCourses());
+  const [courses, setCourses] = useState([]);
+  const [loadState, setLoadState] = useState("loading"); // loading, ready, failed
 
-  useEffect(() => {
-    let active = true;
-    fetchCourses().then((data) => {
-      if (active && Array.isArray(data) && data.length > 0) {
-        setCourses(data);
-      }
-    });
-    const refresh = () => setCourses(getFeaturedCourses());
-    window.addEventListener("gpa-content-updated", refresh);
-    return () => {
-      active = false;
-      window.removeEventListener("gpa-content-updated", refresh);
-    };
-  }, []);
+  const loadCourses = () => {
+    setLoadState("loading");
+    fetchCourses().then(
+      (list) => { setCourses(list); setLoadState("ready"); },
+      (err) => { console.error("Courses could not be loaded:", err); setLoadState("failed"); },
+    );
+  };
+  useEffect(loadCourses, []);
 
   let filteredCourses = courses.filter((course) => {
-    if (course.isPublished === false) return false;
+    if (!isOnSale(course)) return false;
     let matchesCategory = selectedCategory === "All";
     if (!matchesCategory) {
       const sc = selectedCategory.toLowerCase();
@@ -75,7 +70,7 @@ export default function CoursesPage() {
 
     const matchesSearch =
       course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      course.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (course.description || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (course.highlights && course.highlights.some((h) => h.toLowerCase().includes(searchQuery.toLowerCase())));
 
     return matchesCategory && matchesLevel && matchesSearch;
@@ -121,8 +116,8 @@ export default function CoursesPage() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             {/* Search Input */}
             <div className="relative w-full md:w-96">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" size={18} />
+              <input aria-label="Search courses, exams, concepts"
                 type="text"
                 placeholder="Search courses, exams, concepts..."
                 value={searchQuery}
@@ -134,7 +129,7 @@ export default function CoursesPage() {
             {/* Level and Sort Selectors */}
             <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-start md:justify-end">
               <div className="flex items-center gap-2 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 whitespace-nowrap">
-                <Filter size={14} className="text-slate-400 shrink-0" />
+                <Filter size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
                 <span className="text-slate-500 dark:text-slate-400">Level:</span>
                 <select
                   value={selectedLevel}
@@ -151,7 +146,7 @@ export default function CoursesPage() {
               </div>
 
               <div className="flex items-center gap-2 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 whitespace-nowrap">
-                <ArrowUpDown size={14} className="text-slate-400 shrink-0" />
+                <ArrowUpDown size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
                 <span className="text-slate-500 dark:text-slate-400">Sort:</span>
                 <select
                   value={sortBy}
@@ -170,7 +165,7 @@ export default function CoursesPage() {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-red-600 transition"
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-red-600 transition"
                   title="Clear all filters"
                 >
                   <X size={16} />
@@ -188,21 +183,31 @@ export default function CoursesPage() {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   selectedCategory === cat
-                    ? "bg-red-600 text-white shadow-md shadow-red-600/30 scale-102"
+                    ? "bg-red-600 text-white shadow-md shadow-slate-900/15 scale-102"
                     : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-red-400"
                 }`}
               >
                 {cat}
               </button>
             ))}
-            <span className="text-xs text-slate-400 font-bold ml-auto shrink-0 pl-4 hidden sm:inline">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-bold ml-auto shrink-0 pl-4 hidden sm:inline">
               Showing {filteredCourses.length} Courses
             </span>
           </div>
         </div>
 
         {/* Courses Grid */}
-        {filteredCourses.length > 0 ? (
+        <h2 className="sr-only">Courses</h2>
+        {loadState !== "ready" ? (
+          <div className="text-center py-20">
+            <p role="status" className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+              {loadState === "loading" ? "Loading courses..." : "Courses could not be loaded. Check your connection."}
+            </p>
+            {loadState === "failed" && (
+              <button type="button" onClick={loadCourses} className="mt-4 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition">Try again</button>
+            )}
+          </div>
+        ) : filteredCourses.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {filteredCourses.map((course) => (
               <CourseCard key={course.id} course={course} />
@@ -210,9 +215,9 @@ export default function CoursesPage() {
           </div>
         ) : (
           <div className="text-center py-20 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8">
-            <BookOpen size={48} className="mx-auto text-slate-400 mb-4" />
+            <BookOpen size={48} className="mx-auto text-slate-500 dark:text-slate-400 mb-4" />
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">No courses match your filter criteria</h3>
-            <p className="text-xs text-slate-500 mt-1">Try resetting your filters or search keywords.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Try resetting your filters or search keywords.</p>
             <button
               type="button"
               onClick={clearAllFilters}

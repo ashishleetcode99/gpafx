@@ -1,13 +1,19 @@
 "use client";
+import BrandName from "@/components/BrandName";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { getInitials } from "@/utils/initials";
+import DashboardTabs from "@/components/DashboardTabs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { fetchMockTests, fetchTeacherVideos, publishTeacherTest, publishTeacherVideo, fetchTeacherSubmissions, toggleMockTestResults, fetchMockTestParticipants, broadcastNotification, fetchExamSettingsApi, fetchQuestionBankApi, saveToQuestionBankApi, deleteQuestionBankItemApi } from "@/api/apiClient";
-import * as XLSX from "xlsx";
+import { fetchMockTests, fetchTeacherVideos, publishTeacherTest, publishTeacherVideo, fetchMyCourses, fetchTeacherSubmissions, toggleMockTestResults, fetchMockTestParticipants, broadcastNotification, fetchExamSettingsApi, fetchQuestionBankApi, saveToQuestionBankApi, deleteQuestionBankItemApi } from "@/api/apiClient";
+import TeacherCourses from "@/components/TeacherCourses";
+import { HIGHEST_MAX_WARNINGS, violationLabel, warningLimit } from "@/utils/examViolations";
+import { parseQuestionSheet, downloadQuestionSheet, formatTestTime } from "@/utils/questionSheet";
 import { LayoutDashboard, PlusCircle, Award, Users, Video, Trash2, ChevronRight, CheckCircle2, Upload, Eye, Plus, FileText, ArrowRight, ShieldAlert, Save, Edit3, X, User, Download, FileSpreadsheet, Calendar, Lock, Unlock, Shuffle, AlertTriangle, Clock, BookOpen, Image as ImageIcon, Search } from "lucide-react";
 const TABS = [
     { id: "overview", label: "Overview", icon: <LayoutDashboard size={15}/> },
+    { id: "courses", label: "My Courses", icon: <BookOpen size={15}/> },
     { id: "builder", label: "Build Exam Paper", icon: <PlusCircle size={15}/> },
     { id: "question-bank", label: "Question Bank", icon: <BookOpen size={15}/> },
     { id: "tests", label: "My Tests", icon: <Award size={15}/> },
@@ -38,6 +44,17 @@ const blankQuestion = () => ({
     explanationHi: "",
     imageUrl: "",
 });
+/** Picks the course that new material belongs to. */
+function CourseSelect({ id, courses, value, onChange }) {
+    return (<div>
+      <label htmlFor={id} className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Who can open it</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
+        <option value="">Free for all students</option>
+        {courses.map((c) => <option key={c.id} value={c.id}>Only students of: {c.title}</option>)}
+      </select>
+    </div>);
+}
+
 export default function TeacherDashboard() {
     const { user } = useAuth();
     const router = useRouter();
@@ -46,7 +63,7 @@ export default function TeacherDashboard() {
     const [tab, setTab] = useState("overview");
 
     useEffect(() => {
-        if (queryTab && ["overview", "builder", "question-bank", "tests", "students", "videos"].includes(queryTab)) {
+        if (queryTab && ["overview", "courses", "builder", "question-bank", "tests", "students", "videos"].includes(queryTab)) {
             setTab(queryTab);
         } else if (typeof window !== "undefined") {
             const hash = window.location.hash;
@@ -64,6 +81,10 @@ export default function TeacherDashboard() {
     };
     const [tests, setTests] = useState([]);
     const [videos, setVideos] = useState([]);
+    const [myCourses, setMyCourses] = useState([]);
+    const [testCourseId, setTestCourseId] = useState("");
+    const [videoCourseId, setVideoCourseId] = useState("");
+    const [videoError, setVideoError] = useState("");
     const [submissions, setSubmissions] = useState([]);
     // ── Paper Builder state ──
     const [step, setStep] = useState(1);
@@ -77,6 +98,8 @@ export default function TeacherDashboard() {
     const [questions, setQuestions] = useState([]);
     const [editingQ, setEditingQ] = useState(null);
     const [publishSuccess, setPublishSuccess] = useState(false);
+    const [publishing, setPublishing] = useState(false);
+    const [publishError, setPublishError] = useState("");
 
     // ── Advanced Exam / Quiz Config (CampX & Client Specifications) ──
     const [testStartTime, setTestStartTime] = useState("");
@@ -84,7 +107,7 @@ export default function TeacherDashboard() {
     const [maxAttempts, setMaxAttempts] = useState("1");
     const [enableDurationLimit, setEnableDurationLimit] = useState(true);
     const [isProctored, setIsProctored] = useState(true);
-    const [warningAction, setWarningAction] = useState("Submit automatically after 3 warnings");
+    const [maxWarnings, setMaxWarnings] = useState(String(warningLimit()));
     const [shuffleQuestions, setShuffleQuestions] = useState(false);
     const [shuffleOptions, setShuffleOptions] = useState(false);
     const [practiceQuiz, setPracticeQuiz] = useState(false);
@@ -125,10 +148,15 @@ export default function TeacherDashboard() {
         }
         loadTeacherData();
     }, []);
+    // Loaded again on each tab, so a course made a moment ago can be picked
+    useEffect(() => {
+        if (tab !== "builder" && tab !== "videos") return;
+        fetchMyCourses().then(setMyCourses, (err) => console.error("Could not load your courses:", err));
+    }, [tab]);
     const totalMarks = questions.reduce((s, q) => s + q.marks, 0);
     // ── Publish test ──
     const handlePublish = async () => {
-        if (!testTitle || questions.length === 0)
+        if (!testTitle || questions.length === 0 || publishing)
             return;
         const sectionMap = {};
         questions.forEach((q) => { sectionMap[q.section] = (sectionMap[q.section] ?? 0) + 1; });
@@ -173,17 +201,17 @@ export default function TeacherDashboard() {
                 `Each question carries ${questions[0]?.marks ?? 1} mark(s). Negative marking of ${questions[0]?.negativeMarks ?? 0.25} marks for wrong answers.`,
                 `Passing marks: ${Math.ceil(totalMarks * passingPercentage / 100)} / ${totalMarks} (${passingPercentage}%)`,
                 isProctored ? "CBT Full-screen Proctored Exam: Window takeovers, tab switches and long absences are recorded." : "Standard exam room.",
-                warningAction,
+                ...(isProctored ? [`The exam is submitted automatically at warning ${maxWarnings}.`] : []),
             ],
             sections,
             questions: finalQuestions,
             batch: testBatch,
-            createdBy: user?.id ?? "tch_1",
+            courseId: testCourseId || null,
             startTime: testStartTime || null,
             endTime: testEndTime || null,
             maxAttempts: parseInt(maxAttempts) || 1,
             proctored: isProctored,
-            warningAction,
+            maxWarnings: Number(maxWarnings),
             shuffleQuestions,
             shuffleOptions,
             practiceQuiz,
@@ -195,17 +223,28 @@ export default function TeacherDashboard() {
             violationsDetected: 0,
             publishedAt: new Date().toISOString(),
         };
-        await publishTeacherTest(newTest);
-        setTests((prev) => [newTest, ...prev.filter((t) => t.id !== newTest.id)]);
+        setPublishing(true);
+        setPublishError("");
+        let saved;
+        try {
+            saved = await publishTeacherTest(newTest);
+        } catch (err) {
+            setPublishError(err.message);
+            return;
+        } finally {
+            setPublishing(false);
+        }
+        setTests((prev) => [saved, ...prev.filter((t) => t.id !== saved.id)]);
         // Enterprise notification broadcast for newly released test paper
         try {
             await broadcastNotification({
                 title: `New Test Paper Released: ${newTest.title}`,
-                message: `Faculty ${user?.name || "Teacher"} has published a new ${newTest.duration || 120}-min exam for ${newTest.batch || "all students"}. Begin your attempt now!`,
+                message: `Faculty ${user?.name || "Teacher"} has published a new ${newTest.duration || 120}-min exam. Begin your attempt now!`,
                 category: "exams",
                 targetAudience: "students",
                 priority: "high",
-                actionUrl: `/mock-tests/${newTest.id}/take`,
+                actionUrl: `/mock-tests/${saved.id}/take`,
+                courseId: saved.courseId,
                 senderName: user?.name || "Faculty Member",
                 senderRole: "teacher",
             });
@@ -218,7 +257,10 @@ export default function TeacherDashboard() {
         setTestSummary("");
         setTestSubject(SUBJECTS[0]);
         setTestDuration("120");
+        setTestStartTime("");
+        setTestEndTime("");
         setTestBatch(BATCHES[0]);
+        setTestCourseId("");
         setQuestions([]);
         setTimeout(() => setPublishSuccess(false), 6000);
     };
@@ -295,80 +337,64 @@ export default function TeacherDashboard() {
             return;
         }
 
-        // Excel (.xlsx, .xls)
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            try {
-                const bstr = evt.target.result;
-                const wb = XLSX.read(bstr, { type: "binary" });
-                const wsName = wb.SheetNames[0];
-                const ws = wb.Sheets[wsName];
-                const data = XLSX.utils.sheet_to_json(ws, { defval: "" });
-
-                if (!data || data.length === 0) {
-                    alert("The uploaded Excel sheet contains no question rows.");
-                    return;
-                }
-
-                const bankId = `qb_xl_${Date.now()}`;
-                const bankTitle = `${file.name} (${testStream})`;
-                const imported = data.map((row, idx) => {
-                    const getAny = (...keys) => {
-                        for (const k of keys) {
-                            const val = row[k] ?? row[k.toUpperCase()] ?? row[k.toLowerCase()];
-                            if (val !== undefined && val !== "") return val;
-                        }
-                        return "";
-                    };
-                    const qText = String(getAny("QUESTION", "QUESTION_TEXT", "Question Text", "Question") || "").trim() || `Question ${idx + 1}`;
-                    const opt1 = String(getAny("OPTION_1", "OPTION_A", "Option 1", "Option A") || "").trim();
-                    const opt2 = String(getAny("OPTION_2", "OPTION_B", "Option 2", "Option B") || "").trim();
-                    const opt3 = String(getAny("OPTION_3", "OPTION_C", "Option 3", "Option C") || "").trim();
-                    const opt4 = String(getAny("OPTION_4", "OPTION_D", "Option 4", "Option D") || "").trim();
-
-                    const cAns = String(getAny("CORRECT_ANSWER", "CORRECT_OPTION", "ANSWER", "Correct Answer") || "").trim().toLowerCase();
-                    const opt1C = String(getAny("OPTION_1_IS_CORRECT")).toLowerCase();
-                    const opt2C = String(getAny("OPTION_2_IS_CORRECT")).toLowerCase();
-                    const opt3C = String(getAny("OPTION_3_IS_CORRECT")).toLowerCase();
-                    const opt4C = String(getAny("OPTION_4_IS_CORRECT")).toLowerCase();
-
-                    let correctIdx = 0;
-                    if (opt1C === "yes" || opt1C === "true" || cAns === "a" || cAns === "1" || (cAns && opt1.toLowerCase() === cAns)) correctIdx = 0;
-                    else if (opt2C === "yes" || opt2C === "true" || cAns === "b" || cAns === "2" || (cAns && opt2.toLowerCase() === cAns)) correctIdx = 1;
-                    else if (opt3C === "yes" || opt3C === "true" || cAns === "c" || cAns === "3" || (cAns && opt3.toLowerCase() === cAns)) correctIdx = 2;
-                    else if (opt4C === "yes" || opt4C === "true" || cAns === "d" || cAns === "4" || (cAns && opt4.toLowerCase() === cAns)) correctIdx = 3;
-
-                    return {
-                        uid: `q_xl_${Date.now()}_${idx}`,
-                        bankId,
-                        bankTitle,
-                        section: String(getAny("SECTION", "TOPIC_NAME", "UNIT", "Section") || "").trim() || testSubject || SECTIONS[0],
-                        text: qText,
-                        optionA: opt1 || "Option A",
-                        optionB: opt2 || "Option B",
-                        optionC: opt3 || "Option C",
-                        optionD: opt4 || "Option D",
-                        correct: correctIdx,
-                        marks: Number(getAny("MAX_MARKS", "MARKS", "Marks")) || 1,
-                        negativeMarks: getAny("NEGATIVE_MARKS", "Negative Marks") !== "" ? Number(getAny("NEGATIVE_MARKS", "Negative Marks")) : 0.25,
-                        explanation: String(getAny("DESCRIPTION", "EXPLANATION", "Solution") || ""),
-                        imageUrl: String(getAny("IMAGE_URL", "DIAGRAM_URL", "Diagram") || ""),
-                        textHi: "", optionAHi: "", optionBHi: "", optionCHi: "", optionDHi: "", explanationHi: ""
-                    };
-                });
-
-                setQuestions((prev) => [...prev, ...imported]);
-                saveToQuestionBankApi({ questions: imported, bankId, bankTitle, stream: testStream, subject: testSubject, source: "excel_import" })
-                    .then(() => fetchQuestionBankApi().then((qb) => setQuestionBank(Array.isArray(qb) ? qb : [])))
-                    .catch((err) => console.warn("Question bank DB sync warning:", err));
-                alert(`✅ Imported ${imported.length} questions from "${file.name}" and saved permanently under Question Bank "${bankTitle}"!`);
-            } catch (err) {
-                console.error("Excel import error:", err);
-                alert("Failed to parse Excel file. Please ensure it follows the GPA Excel template.");
-            }
-        };
-        reader.readAsBinaryString(file);
         e.target.value = "";
+        importExcel(file);
+    };
+
+    const importExcel = async (file) => {
+        let sheet;
+        try {
+            sheet = parseQuestionSheet(await file.arrayBuffer(), testSubject || SECTIONS[0]);
+        } catch (err) {
+            console.error("Excel import error:", err);
+            alert("Failed to parse Excel file. Please ensure it follows the GPA Excel template.");
+            return;
+        }
+        if (!sheet.questions.length) {
+            alert("The uploaded Excel sheet contains no question rows.");
+            return;
+        }
+
+        const bankId = `qb_xl_${Date.now()}`;
+        const bankTitle = `${file.name} (${testStream})`;
+        const imported = sheet.questions.map((q, idx) => ({ ...q, uid: `q_xl_${Date.now()}_${idx}`, bankId, bankTitle }));
+        setQuestions((prev) => [...prev, ...imported]);
+
+        const lines = [`Imported ${imported.length} questions from "${file.name}".`];
+        const inHindi = imported.filter((q) => q.textHi).length;
+        if (inHindi) lines.push(`${inHindi} of them have Hindi text.`);
+        try {
+            await saveToQuestionBankApi({ questions: imported, bankId, bankTitle, stream: testStream, subject: testSubject, source: "excel_import" });
+            lines.push(`Saved under Question Bank "${bankTitle}".`);
+            const qb = await fetchQuestionBankApi();
+            setQuestionBank(Array.isArray(qb) ? qb : []);
+        } catch (err) {
+            console.error("Question bank save failed:", err);
+            lines.push(`They were NOT saved to the Question Bank: ${err.message}`);
+        }
+        const { startTime, endTime, duration } = sheet.settings;
+        if (startTime) setTestStartTime(startTime);
+        if (endTime) setTestEndTime(endTime);
+        if (duration) setTestDuration(duration);
+        const filled = [
+            startTime && `Start: ${formatTestTime(startTime)}`,
+            endTime && `End: ${formatTestTime(endTime)}`,
+            duration && `Duration: ${duration} minutes`,
+        ].filter(Boolean);
+        if (filled.length) lines.push(`Filled in Test Config (India time):\n${filled.join("\n")}`);
+        if (sheet.unreadable.length) lines.push(`Could not understand ${sheet.unreadable.join(", ")}. Write times like 25-12-2026 10:30 AM and duration like 90, or set them in Test Config.`);
+        if (sheet.unusedTimeColumns.length) lines.push(`Time columns that were not imported: ${sheet.unusedTimeColumns.join(", ")}. For the test's own times, name the columns TEST_START_TIME, TEST_END_TIME and TEST_DURATION_MINUTES.`);
+        const opens = startTime || testStartTime;
+        const closes = endTime || testEndTime;
+        if (filled.length && opens && closes && closes <= opens) lines.push("The end time is not after the start time. Please correct it in Test Config.");
+        if (sheet.rowsWithoutAnswer.length) {
+            lines.push(`Correct answer not found, so A was marked. Please check Excel row ${sheet.rowsWithoutAnswer.slice(0, 10).join(", ")}${sheet.rowsWithoutAnswer.length > 10 ? " and more" : ""}.`);
+        }
+        if (sheet.timeCells.length) {
+            const shown = sheet.timeCells.slice(0, 5).map((c) => `row ${c.rowNumber}: ${c.value}`).join(", ");
+            lines.push(`Excel stored these as a time or date, please check them: ${shown}${sheet.timeCells.length > 5 ? " and more" : ""}.`);
+        }
+        alert(lines.join("\n\n"));
     };
 
     const handleExcelExport = () => {
@@ -376,30 +402,7 @@ export default function TeacherDashboard() {
             alert("No questions to export. Please add or import questions first.");
             return;
         }
-        const exportRows = questions.map((q) => ({
-            QUESTION_TYPE: "SCQ",
-            DIFFICULTY_LEVEL: "MEDIUM",
-            MAX_MARKS: q.marks,
-            NEGATIVE_MARKS: q.negativeMarks,
-            SECTION: q.section || testSubject,
-            TOPIC_NAME: q.section || testSubject,
-            TOPIC_ID: 1.0,
-            QUESTION: q.text,
-            DESCRIPTION: q.explanation || "",
-            CORRECT_ANSWER: [q.optionA, q.optionB, q.optionC, q.optionD][q.correct] || q.optionA,
-            OPTION_1: q.optionA,
-            OPTION_1_IS_CORRECT: q.correct === 0 ? "yes" : "no",
-            OPTION_2: q.optionB,
-            OPTION_2_IS_CORRECT: q.correct === 1 ? "yes" : "no",
-            OPTION_3: q.optionC,
-            OPTION_3_IS_CORRECT: q.correct === 2 ? "yes" : "no",
-            OPTION_4: q.optionD,
-            OPTION_4_IS_CORRECT: q.correct === 3 ? "yes" : "no",
-        }));
-        const ws = XLSX.utils.json_to_sheet(exportRows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-        XLSX.writeFile(wb, `${testTitle ? testTitle.replace(/\s+/g, "_") : "gpa_exam_questions"}.xlsx`);
+        downloadQuestionSheet(questions, testSubject, { startTime: testStartTime, endTime: testEndTime, duration: testDuration }, `${testTitle ? testTitle.replace(/\s+/g, "_") : "gpa_exam_questions"}.xlsx`);
     };
 
     const handleToggleResults = async (testId, currentReleased) => {
@@ -450,17 +453,15 @@ export default function TeacherDashboard() {
         e.preventDefault();
         if (!videoTitle || !videoUrl)
             return;
-        const v = {
-            id: `vid_${Date.now()}`,
-            title: videoTitle,
-            youtubeUrl: videoUrl,
-            batch: videoBatch,
-            createdBy: user?.id ?? "tch_1",
-            views: 0,
-            publishedAt: new Date().toISOString(),
-        };
-        await publishTeacherVideo(v);
-        setVideos((prev) => [v, ...prev.filter((item) => item.id !== v.id)]);
+        setVideoError("");
+        let v;
+        try {
+            v = await publishTeacherVideo({ title: videoTitle, youtubeUrl: videoUrl, batch: videoBatch, courseId: videoCourseId || null });
+        } catch (err) {
+            setVideoError(err.message);
+            return;
+        }
+        setVideos((prev) => [v, ...prev]);
         // Enterprise notification broadcast for newly released class / lecture
         try {
             await broadcastNotification({
@@ -469,7 +470,8 @@ export default function TeacherDashboard() {
                 category: "classes",
                 targetAudience: "students",
                 priority: "normal",
-                actionUrl: "/study-materials",
+                actionUrl: v.courseId ? `/courses/${v.courseId}/learn` : "/study-materials",
+                courseId: v.courseId,
                 senderName: user?.name || "Faculty Member",
                 senderRole: "teacher",
             });
@@ -481,20 +483,11 @@ export default function TeacherDashboard() {
         setVideoSuccess(true);
         setTimeout(() => setVideoSuccess(false), 4000);
     };
-    const totalSubmissions = tests.reduce((s, t) => s + t.submissions, 0);
-    const totalViolations = tests.reduce((s, t) => s + t.violationsDetected, 0);
+    const totalSubmissions = tests.reduce((s, t) => s + (Number(t.submissions) || 0), 0);
+    const totalViolations = tests.reduce((s, t) => s + (Number(t.violationsDetected) || 0), 0);
     return (<div className="max-w-6xl mx-auto pb-14 space-y-0">
       {/* Tab Nav */}
-      <div className="sticky top-0 z-20 bg-slate-50 dark:bg-slate-950 pt-1 pb-3 border-b border-slate-200 dark:border-slate-800 mb-6">
-        <div className="flex gap-1 overflow-x-auto no-scrollbar">
-          {TABS.map((t) => (<button key={t.id} onClick={() => handleTabChange(t.id)} className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${tab === t.id
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/25"
-                : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
-              {t.icon} {t.label}
-              {t.id === "builder" && (<span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] font-black">NEW</span>)}
-            </button>))}
-        </div>
-      </div>
+      <DashboardTabs label="Faculty sections" tone="emerald" tabs={TABS} active={tab} onChange={handleTabChange} />
 
       {/* ════════ OVERVIEW ════════ */}
       {tab === "overview" && (<div className="space-y-6">
@@ -502,23 +495,23 @@ export default function TeacherDashboard() {
           <div className="rounded-2xl bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-900 text-white p-6 md:p-8 relative overflow-hidden border border-slate-800 shadow-lg">
             <div className="absolute inset-0 bg-grid-subtle opacity-20 pointer-events-none"/>
             <div className="absolute top-0 right-0 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl -translate-y-1/4 translate-x-1/4 pointer-events-none"/>
-            <div className="flex items-center gap-4 relative z-10">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 relative z-10">
               <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-br from-emerald-600 to-slate-800 flex items-center justify-center font-black text-xl shadow-lg border-2 border-white/20 shrink-0">
                 {user?.avatar
                 ? <img src={user.avatar} alt="avatar" className="w-full h-full object-cover"/>
-                : user?.name?.slice(0, 2).toUpperCase() ?? "TC"}
+                : getInitials(user?.name, "TC")}
               </div>
-              <div>
+              <div className="min-w-0 grow basis-40">
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Faculty Portal</p>
-                <h1 className="text-xl md:text-2xl font-black text-white">{user?.name || "Dr. Rajesh Kumar"}</h1>
-                <p className="text-xs text-slate-400 mt-0.5">Gyan Prapti Academy — Instructor</p>
+                <h1 className="text-xl md:text-2xl font-black text-white">{user?.name || "Faculty Member"}</h1>
+                <p className="text-xs text-slate-400 mt-0.5"><BrandName /> — Instructor</p>
               </div>
-              <Link href="/dashboard/teacher/profile" className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition border border-white/20">
+              <Link href="/dashboard/teacher/profile" className="sm:ml-auto shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition border border-white/20">
                 <User size={13}/> My Profile
               </Link>
             </div>
             <div className="mt-6 flex flex-wrap gap-3 relative z-10">
-              <button onClick={() => handleTabChange("builder")} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-lg shadow-emerald-600/30">
+              <button onClick={() => handleTabChange("builder")} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-lg shadow-slate-900/15">
                 <PlusCircle size={13}/> Build Exam Paper
               </button>
               <button onClick={() => handleTabChange("videos")} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition border border-white/20">
@@ -530,14 +523,14 @@ export default function TeacherDashboard() {
           {/* KPI */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
-                { label: "Total Tests Published", value: tests.length, sub: "Active on platform", icon: <Award size={16} className="text-emerald-500"/>, border: "border-l-emerald-500" },
-                { label: "Videos Assigned", value: videos.length, sub: "YouTube lectures", icon: <Video size={16} className="text-blue-500"/>, border: "border-l-blue-500" },
-                { label: "Total Submissions", value: totalSubmissions, sub: "Test attempts received", icon: <Users size={16} className="text-purple-500"/>, border: "border-l-purple-500" },
-                { label: "Violations Flagged", value: totalViolations, sub: "Tab-switch alerts", icon: <ShieldAlert size={16} className="text-red-500"/>, border: "border-l-red-500" },
-            ].map((s, i) => (<div key={i} className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 border-l-4 ${s.border} p-4 shadow-xs hover:shadow-md transition-all`}>
-                <div className="flex items-center justify-between mb-2">{s.icon}<span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{s.label}</span></div>
+                { label: "Total Tests Published", value: tests.length, sub: "Active on platform", icon: <Award size={16} className="text-emerald-500"/> },
+                { label: "Videos Assigned", value: videos.length, sub: "YouTube lectures", icon: <Video size={16} className="text-blue-500"/> },
+                { label: "Total Submissions", value: totalSubmissions, sub: "Test attempts received", icon: <Users size={16} className="text-purple-500"/> },
+                { label: "Violations Flagged", value: totalViolations, sub: "Tab-switch alerts", icon: <ShieldAlert size={16} className="text-red-500"/> },
+            ].map((s, i) => (<div key={i} className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs hover:shadow-md transition-all`}>
+                <div className="flex items-start justify-between gap-2 mb-2"><span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{s.label}</span><span className="shrink-0">{s.icon}</span></div>
                 <div className="text-2xl font-mono font-black text-slate-900 dark:text-white">{s.value}</div>
-                <div className="text-[11px] font-semibold text-slate-500 mt-0.5">{s.sub}</div>
+                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">{s.sub}</div>
               </div>))}
           </div>
 
@@ -552,16 +545,16 @@ export default function TeacherDashboard() {
                   <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center shrink-0"><FileText size={16} className="text-emerald-600 dark:text-emerald-400"/></div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{t.title}</p>
-                    <p className="text-[11px] text-slate-500">{t.totalQuestions} Qs · {t.duration}m · {t.batch}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{[`${t.totalQuestions} Qs`, `${t.duration}m`, t.batch].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-sm font-black text-slate-900 dark:text-white">{t.submissions}</div>
-                    <div className="text-[10px] text-slate-400">submissions</div>
+                    <div className="text-sm font-black text-slate-900 dark:text-white">{t.submissions || 0}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">submissions</div>
                   </div>
                 </div>))}
               {tests.length === 0 && (<div className="rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center">
                   <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-600 mb-2"/>
-                  <p className="text-sm font-bold text-slate-500">No tests published yet</p>
+                  <p className="text-sm font-bold text-slate-500 dark:text-slate-400">No tests published yet</p>
                   <button onClick={() => handleTabChange("builder")} className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
                     <PlusCircle size={12}/> Build First Exam
                   </button>
@@ -571,11 +564,13 @@ export default function TeacherDashboard() {
         </div>)}
 
       {/* ════════ PAPER BUILDER ════════ */}
+      {tab === "courses" && <TeacherCourses />}
+
       {tab === "builder" && (<div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-black text-slate-900 dark:text-white">Exam Paper Builder</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Create MCQ exam papers and publish for students</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create MCQ exam papers and publish for students</p>
             </div>
           </div>
 
@@ -588,18 +583,18 @@ export default function TeacherDashboard() {
             </div>)}
 
           {/* Step indicator */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {[
                 { n: 1, label: "Test Config" },
                 { n: 2, label: "Add Questions" },
                 { n: 3, label: "Preview & Publish" },
             ].map((s, i) => (<div key={s.n} className="flex items-center gap-2">
                 <button onClick={() => { if (step > s.n || (s.n === 2 && testTitle))
-                setStep(s.n); }} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${step === s.n ? "bg-emerald-600 text-white" : step > s.n ? "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-slate-100 dark:bg-slate-800 text-slate-400"}`}>
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${step === s.n ? "bg-white text-emerald-700" : step > s.n ? "bg-emerald-600 text-white" : "bg-slate-300 text-white"}`}>{s.n}</span>
+                setStep(s.n); }} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${step === s.n ? "bg-emerald-600 text-white" : step > s.n ? "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"}`}>
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[11px] font-black ${step === s.n ? "bg-white text-emerald-700" : step > s.n ? "bg-emerald-600 text-white" : "bg-slate-300 dark:bg-slate-600 text-slate-700 dark:text-white"}`}>{s.n}</span>
                   {s.label}
                 </button>
-                {i < 2 && <ChevronRight size={14} className="text-slate-300 dark:text-slate-600 shrink-0"/>}
+                {i < 2 && <ChevronRight size={14} className="hidden sm:block text-slate-300 dark:text-slate-600 shrink-0"/>}
               </div>))}
           </div>
 
@@ -608,20 +603,20 @@ export default function TeacherDashboard() {
               <h3 className="text-sm font-black text-slate-900 dark:text-white">Step 1 — Test Configuration</h3>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Test Title *</label>
-                <input value={testTitle} onChange={(e) => setTestTitle(e.target.value)} placeholder="e.g. SBI PO Prelims Mock Test 01 — 2026" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:focus:bg-slate-900 transition"/>
+                <label htmlFor="teacher-dashboard-field-1" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Test Title *</label>
+                <input id="teacher-dashboard-field-1" value={testTitle} onChange={(e) => setTestTitle(e.target.value)} placeholder="e.g. SBI PO Prelims Mock Test 01 — 2026" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:focus:bg-slate-900 transition"/>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Stream *</label>
-                  <select value={testStream} onChange={(e) => setTestStream(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
+                  <label htmlFor="teacher-dashboard-field-2" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Stream *</label>
+                  <select id="teacher-dashboard-field-2" value={testStream} onChange={(e) => setTestStream(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
                     {STREAMS.map((st) => <option key={st} value={st}>{st}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Subject *</label>
-                  <select value={testSubject} onChange={(e) => setTestSubject(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
+                  <label htmlFor="teacher-dashboard-field-3" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Subject *</label>
+                  <select id="teacher-dashboard-field-3" value={testSubject} onChange={(e) => setTestSubject(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
                     {SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
@@ -629,8 +624,8 @@ export default function TeacherDashboard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Duration (minutes — Flexible) *</label>
-                  <input
+                  <label htmlFor="teacher-dashboard-field-4" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Duration (minutes — Flexible) *</label>
+                  <input id="teacher-dashboard-field-4"
                     type="number"
                     min="1"
                     max="360"
@@ -641,14 +636,15 @@ export default function TeacherDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Assign to Batch *</label>
-                  <select value={testBatch} onChange={(e) => setTestBatch(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
+                  <label htmlFor="teacher-dashboard-field-5" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Assign to Batch *</label>
+                  <select id="teacher-dashboard-field-5" value={testBatch} onChange={(e) => setTestBatch(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
                     {BATCHES.map((b) => <option key={b} value={b}>{b}</option>)}
                   </select>
                 </div>
+                <CourseSelect id="test-course" courses={myCourses} value={testCourseId} onChange={setTestCourseId} />
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Passing Percentage (% — Flexible)</label>
-                  <input
+                  <label htmlFor="teacher-dashboard-field-6" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Passing Percentage (% — Flexible)</label>
+                  <input id="teacher-dashboard-field-6"
                     type="number"
                     min="0"
                     max="100"
@@ -663,10 +659,10 @@ export default function TeacherDashboard() {
               {/* Schedule & Attempts (CampX Feature) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <label htmlFor="teacher-dashboard-field-7" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                     <Calendar size={13} className="text-emerald-500" /> Start Time (Available From)
                   </label>
-                  <input
+                  <input id="teacher-dashboard-field-7"
                     type="datetime-local"
                     value={testStartTime}
                     onChange={(e) => setTestStartTime(e.target.value)}
@@ -674,10 +670,10 @@ export default function TeacherDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <label htmlFor="teacher-dashboard-field-8" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                     <Calendar size={13} className="text-rose-500" /> End Time (Deadline)
                   </label>
-                  <input
+                  <input id="teacher-dashboard-field-8"
                     type="datetime-local"
                     value={testEndTime}
                     onChange={(e) => setTestEndTime(e.target.value)}
@@ -685,10 +681,10 @@ export default function TeacherDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <label htmlFor="teacher-dashboard-field-9" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                     <Clock size={13} className="text-blue-500" /> Max Attempts
                   </label>
-                  <select
+                  <select id="teacher-dashboard-field-9"
                     value={maxAttempts}
                     onChange={(e) => setMaxAttempts(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"
@@ -706,17 +702,39 @@ export default function TeacherDashboard() {
                 <p className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                   <ShieldAlert size={14} className="text-emerald-500" /> Proctoring & Integrity Rules
                 </p>
+                {isProctored && (
+                  <div>
+                    <label htmlFor="teacher-dashboard-max-warnings" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                      Warnings Allowed (1 to {HIGHEST_MAX_WARNINGS})
+                    </label>
+                    <input
+                      id="teacher-dashboard-max-warnings"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={HIGHEST_MAX_WARNINGS}
+                      value={maxWarnings}
+                      onChange={(e) => setMaxWarnings(e.target.value)}
+                      onBlur={() => setMaxWarnings((value) => String(Math.min(HIGHEST_MAX_WARNINGS, Math.max(1, parseInt(value, 10) || warningLimit()))))}
+                      aria-describedby="teacher-dashboard-max-warnings-help"
+                      className="w-full md:w-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"
+                    />
+                    <p id="teacher-dashboard-max-warnings-help" className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      The exam is submitted automatically when a student reaches this many warnings.
+                    </p>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                     <input
                       type="checkbox"
                       checked={isProctored}
                       onChange={(e) => setIsProctored(e.target.checked)}
-                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
+                      className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-emerald-500"
                     />
                     <div className="text-xs">
                       <span className="font-bold text-slate-900 dark:text-white block">Proctored Quiz (Full Screen Lock)</span>
-                      <span className="text-[11px] text-slate-400">Enforces full-screen, logs tab takeovers and away durations</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Enforces full-screen, logs tab takeovers and away durations</span>
                     </div>
                   </label>
 
@@ -725,11 +743,11 @@ export default function TeacherDashboard() {
                       type="checkbox"
                       checked={holdResults}
                       onChange={(e) => setHoldResults(e.target.checked)}
-                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
+                      className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-emerald-500"
                     />
                     <div className="text-xs">
                       <span className="font-bold text-slate-900 dark:text-white block">Hold Results Until Released</span>
-                      <span className="text-[11px] text-slate-400">Keep questions, answers and marks hidden until faculty releases</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Keep questions, answers and marks hidden until faculty releases</span>
                     </div>
                   </label>
 
@@ -738,11 +756,11 @@ export default function TeacherDashboard() {
                       type="checkbox"
                       checked={shuffleQuestions}
                       onChange={(e) => setShuffleQuestions(e.target.checked)}
-                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
+                      className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-emerald-500"
                     />
                     <div className="text-xs">
                       <span className="font-bold text-slate-900 dark:text-white block">Shuffle Questions</span>
-                      <span className="text-[11px] text-slate-400">Randomize question sequence for each candidate</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Randomize question sequence for each candidate</span>
                     </div>
                   </label>
 
@@ -751,19 +769,19 @@ export default function TeacherDashboard() {
                       type="checkbox"
                       checked={shuffleOptions}
                       onChange={(e) => setShuffleOptions(e.target.checked)}
-                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
+                      className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-emerald-500"
                     />
                     <div className="text-xs">
                       <span className="font-bold text-slate-900 dark:text-white block">Shuffle Options</span>
-                      <span className="text-[11px] text-slate-400">Randomize A/B/C/D choices order per candidate</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Randomize A/B/C/D choices order per candidate</span>
                     </div>
                   </label>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Test Description / Summary</label>
-                <textarea value={testSummary} onChange={(e) => setTestSummary(e.target.value)} rows={3} placeholder="Brief description shown to students before the exam..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition resize-none"/>
+                <label htmlFor="teacher-dashboard-field-10" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Test Description / Summary</label>
+                <textarea id="teacher-dashboard-field-10" value={testSummary} onChange={(e) => setTestSummary(e.target.value)} rows={3} placeholder="Brief description shown to students before the exam..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition resize-none"/>
               </div>
 
               <button onClick={() => { if (testTitle)
@@ -778,17 +796,17 @@ export default function TeacherDashboard() {
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 flex flex-wrap gap-4 items-center shadow-sm">
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{testTitle}</p>
-                  <p className="text-[11px] text-slate-500">{testSubject} · {testDuration}m · {testBatch}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">{testSubject} · {testDuration}m · {testBatch}</p>
                 </div>
                 <div className="flex gap-3">
                   <div className="text-center">
                     <div className="text-lg font-black text-slate-900 dark:text-white">{questions.length}</div>
-                    <div className="text-[10px] text-slate-400 uppercase tracking-wider">Questions</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider">Questions</div>
                   </div>
                   <div className="w-px bg-slate-200 dark:bg-slate-700"/>
                   <div className="text-center">
                     <div className="text-lg font-black text-slate-900 dark:text-white">{totalMarks}</div>
-                    <div className="text-[10px] text-slate-400 uppercase tracking-wider">Total Marks</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Marks</div>
                   </div>
                 </div>
               </div>
@@ -802,7 +820,7 @@ export default function TeacherDashboard() {
                       Excel & XML Bulk Question Import / Export
                     </h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      Upload .xlsx or .xml file to import questions, options, marks & answer keys instantly.
+                      Upload .xlsx or .xml file to import questions, options, marks & answer keys instantly. The Excel template also has columns for Hindi and for the test's start time, end time and duration.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -812,7 +830,7 @@ export default function TeacherDashboard() {
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-xs"
                       title="Download sample Excel (.xlsx) format"
                     >
-                      <Download size={13} className="text-emerald-600" /> Excel Template
+                      <Download size={13} className="text-emerald-600 dark:text-emerald-400" /> Excel Template
                     </a>
 
                     <a
@@ -821,7 +839,7 @@ export default function TeacherDashboard() {
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-xs"
                       title="Download sample XML (.xml) format"
                     >
-                      <Download size={13} className="text-blue-600" /> XML Template
+                      <Download size={13} className="text-blue-600 dark:text-blue-400" /> XML Template
                     </a>
 
                     <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition shadow-xs">
@@ -852,24 +870,24 @@ export default function TeacherDashboard() {
                     <h3 className="text-sm font-black text-slate-900 dark:text-white">
                       {questions.find((q) => q.uid === editingQ.uid) ? "Edit Question" : "Add Question"}
                     </h3>
-                    <button onClick={() => setEditingQ(null)} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition"><X size={14}/></button>
+                    <button onClick={() => setEditingQ(null)} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition"><X size={14}/></button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Section</label>
-                      <select value={editingQ.section} onChange={(e) => setEditingQ({ ...editingQ, section: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
+                      <label htmlFor="teacher-dashboard-field-11" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Section</label>
+                      <select id="teacher-dashboard-field-11" value={editingQ.section} onChange={(e) => setEditingQ({ ...editingQ, section: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
                         {SECTIONS.map((s) => <option key={s}>{s}</option>)}
                       </select>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">+Marks</label>
-                        <input type="number" min={1} max={10} value={editingQ.marks} onChange={(e) => setEditingQ({ ...editingQ, marks: Number(e.target.value) })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"/>
+                        <label htmlFor="teacher-dashboard-field-12" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">+Marks</label>
+                        <input id="teacher-dashboard-field-12" type="number" min={1} max={10} value={editingQ.marks} onChange={(e) => setEditingQ({ ...editingQ, marks: Number(e.target.value) })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"/>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">−Marks</label>
-                        <input type="number" min={0} max={5} step={0.25} value={editingQ.negativeMarks} onChange={(e) => setEditingQ({ ...editingQ, negativeMarks: Number(e.target.value) })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"/>
+                        <label htmlFor="teacher-dashboard-field-13" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">−Marks</label>
+                        <input id="teacher-dashboard-field-13" type="number" min={0} max={5} step={0.25} value={editingQ.negativeMarks} onChange={(e) => setEditingQ({ ...editingQ, negativeMarks: Number(e.target.value) })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"/>
                       </div>
                     </div>
                   </div>
@@ -878,7 +896,7 @@ export default function TeacherDashboard() {
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Question Diagram / Image (Optional)</label>
                     <div className="flex flex-wrap items-center gap-3">
                       <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer hover:border-emerald-500 transition">
-                        <ImageIcon size={14} className="text-blue-600" />
+                        <ImageIcon size={14} className="text-blue-600 dark:text-blue-400" />
                         Upload Diagram / Image
                         <input
                           type="file"
@@ -901,7 +919,7 @@ export default function TeacherDashboard() {
                           }}
                         />
                       </label>
-                      <input
+                      <input aria-label="Or paste diagram image URL"
                         type="text"
                         value={editingQ.imageUrl || ""}
                         onChange={(e) => setEditingQ({ ...editingQ, imageUrl: e.target.value })}
@@ -926,8 +944,8 @@ export default function TeacherDashboard() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Question Text *</label>
-                    <textarea value={editingQ.text} onChange={(e) => setEditingQ({ ...editingQ, text: e.target.value })} rows={3} placeholder="Type the question here..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition resize-none"/>
+                    <label htmlFor="teacher-dashboard-field-14" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Question Text *</label>
+                    <textarea id="teacher-dashboard-field-14" value={editingQ.text} onChange={(e) => setEditingQ({ ...editingQ, text: e.target.value })} rows={3} placeholder="Type the question here..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition resize-none"/>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -935,16 +953,16 @@ export default function TeacherDashboard() {
                         const field = `option${letter}`;
                         const isCorrect = editingQ.correct === idx;
                         return (<div key={letter} className={`relative rounded-xl border-2 transition ${isCorrect ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10" : "border-slate-200 dark:border-slate-700"}`}>
-                          <button type="button" onClick={() => setEditingQ({ ...editingQ, correct: idx })} className={`absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black transition ${isCorrect ? "bg-emerald-600 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-400"}`}>{letter}</button>
-                          <input value={editingQ[field]} onChange={(e) => setEditingQ({ ...editingQ, [field]: e.target.value })} placeholder={`Option ${letter}...`} className="w-full bg-transparent px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none pr-8"/>
+                          <button type="button" onClick={() => setEditingQ({ ...editingQ, correct: idx })} className={`absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-black transition ${isCorrect ? "bg-emerald-600 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400"}`}>{letter}</button>
+                          <input aria-label={`Option ${field}`} value={editingQ[field]} onChange={(e) => setEditingQ({ ...editingQ, [field]: e.target.value })} placeholder={`Option ${letter}...`} className="w-full bg-transparent px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none pr-8"/>
                         </div>);
                     })}
                   </div>
-                  <p className="text-[11px] text-slate-400 -mt-1">Click the letter button to mark the correct answer</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">Click the letter button to mark the correct answer</p>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Explanation (optional)</label>
-                    <input value={editingQ.explanation} onChange={(e) => setEditingQ({ ...editingQ, explanation: e.target.value })} placeholder="Solution hint shown after test..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"/>
+                    <label htmlFor="teacher-dashboard-field-15" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Explanation (optional)</label>
+                    <input id="teacher-dashboard-field-15" value={editingQ.explanation} onChange={(e) => setEditingQ({ ...editingQ, explanation: e.target.value })} placeholder="Solution hint shown after test..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"/>
                   </div>
 
                   {/* Hindi translation — optional. Leave blank and Hindi-medium students just see the English text. */}
@@ -954,23 +972,23 @@ export default function TeacherDashboard() {
                     </p>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">प्रश्न (Question in Hindi)</label>
-                      <textarea value={editingQ.textHi} onChange={(e) => setEditingQ({ ...editingQ, textHi: e.target.value })} rows={3} placeholder="यहाँ प्रश्न हिंदी में लिखें..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-orange-500 transition resize-none"/>
+                      <label htmlFor="teacher-dashboard-field-16" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">प्रश्न (Question in Hindi)</label>
+                      <textarea id="teacher-dashboard-field-16" value={editingQ.textHi} onChange={(e) => setEditingQ({ ...editingQ, textHi: e.target.value })} rows={3} placeholder="यहाँ प्रश्न हिंदी में लिखें..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-orange-500 transition resize-none"/>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       {["A", "B", "C", "D"].map((letter) => {
                         const field = `option${letter}Hi`;
                         return (<div key={letter} className="rounded-xl border border-slate-200 dark:border-slate-700">
-                            <input value={editingQ[field]} onChange={(e) => setEditingQ({ ...editingQ, [field]: e.target.value })} placeholder={`विकल्प ${letter}...`} className="w-full bg-transparent px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none"/>
+                            <input aria-label={`Option ${field}`} value={editingQ[field]} onChange={(e) => setEditingQ({ ...editingQ, [field]: e.target.value })} placeholder={`विकल्प ${letter}...`} className="w-full bg-transparent px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none"/>
                           </div>);
                     })}
                     </div>
-                    <p className="text-[11px] text-slate-400 -mt-1">Correct answer stays whichever letter you marked above — fill in all four to enable the Hindi toggle for this question.</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">Correct answer stays whichever letter you marked above — fill in all four to enable the Hindi toggle for this question.</p>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">व्याख्या (Explanation in Hindi, optional)</label>
-                      <input value={editingQ.explanationHi} onChange={(e) => setEditingQ({ ...editingQ, explanationHi: e.target.value })} placeholder="हिंदी में समाधान..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-orange-500 transition"/>
+                      <label htmlFor="teacher-dashboard-field-17" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">व्याख्या (Explanation in Hindi, optional)</label>
+                      <input id="teacher-dashboard-field-17" value={editingQ.explanationHi} onChange={(e) => setEditingQ({ ...editingQ, explanationHi: e.target.value })} placeholder="हिंदी में समाधान..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-orange-500 transition"/>
                     </div>
                   </div>
 
@@ -991,20 +1009,20 @@ export default function TeacherDashboard() {
 
               {/* Questions list */}
               {questions.length > 0 && (<div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Added Questions ({questions.length})</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Added Questions ({questions.length})</h3>
                   {questions.map((q, i) => (<div key={q.uid} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-start gap-3 shadow-sm">
                       <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-xs font-black shrink-0">{i + 1}</div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">{q.text}</p>
                         <div className="flex gap-1.5 mt-1.5">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">{q.section}</span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">+{q.marks} / -{q.negativeMarks}</span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400">Ans: {["A", "B", "C", "D"][q.correct]}</span>
-                          {q.textHi.trim() && (q.optionAHi.trim() && q.optionBHi.trim() && q.optionCHi.trim() && q.optionDHi.trim()) && (<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400">हिं Available</span>)}
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">{q.section}</span>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">+{q.marks} / -{q.negativeMarks}</span>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400">Ans: {["A", "B", "C", "D"][q.correct]}</span>
+                          {q.textHi.trim() && (q.optionAHi.trim() && q.optionBHi.trim() && q.optionCHi.trim() && q.optionDHi.trim()) && (<span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400">हिं Available</span>)}
                         </div>
                       </div>
                       <div className="flex gap-1 shrink-0">
-                        <button onClick={() => setEditingQ({ ...q })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition"><Edit3 size={12}/></button>
+                        <button onClick={() => setEditingQ({ ...q })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition"><Edit3 size={12}/></button>
                         <button onClick={() => setQuestions((prev) => prev.filter((p) => p.uid !== q.uid))} className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-500 hover:bg-red-100 dark:hover:bg-red-500/20 transition"><Trash2 size={12}/></button>
                       </div>
                     </div>))}
@@ -1034,11 +1052,12 @@ export default function TeacherDashboard() {
                     { label: "Passing Marks", val: `${Math.ceil(totalMarks * parseInt(passingPct) / 100)} (${passingPct}%)` },
                     { label: "Sections", val: [...new Set(questions.map((q) => q.section))].length },
                     { label: "Proctoring", val: isProctored ? "Full-Screen Lock" : "Standard" },
+                    ...(isProctored ? [{ label: "Warnings Allowed", val: `Submits at warning ${maxWarnings}` }] : []),
                     { label: "Max Attempts", val: maxAttempts === "999" ? "Unlimited" : `${maxAttempts} Attempt` },
                     { label: "Result Release", val: holdResults ? "Held (Manual Release)" : "Instant Release" },
                     { label: "Question Shuffling", val: shuffleQuestions ? "Enabled" : "Sequential" },
                 ].map((s) => (<div key={s.label} className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">{s.label}</div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">{s.label}</div>
                       <div className="text-sm font-bold text-slate-900 dark:text-white truncate">{s.val}</div>
                     </div>))}
                 </div>
@@ -1056,7 +1075,7 @@ export default function TeacherDashboard() {
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{q.text}</p>
                           <div className="grid grid-cols-2 gap-1.5 mt-2">
-                            {[q.optionA, q.optionB, q.optionC, q.optionD].map((opt, oi) => (<div key={oi} className={`text-[10px] px-2 py-1 rounded-lg font-medium ${oi === q.correct ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold" : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400"}`}>
+                            {[q.optionA, q.optionB, q.optionC, q.optionD].map((opt, oi) => (<div key={oi} className={`text-[11px] px-2 py-1 rounded-lg font-medium ${oi === q.correct ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold" : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400"}`}>
                                 {["A", "B", "C", "D"][oi]}) {opt}
                               </div>))}
                           </div>
@@ -1066,8 +1085,9 @@ export default function TeacherDashboard() {
                 </div>
               </div>
 
-              <button onClick={handlePublish} className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-bold transition shadow-lg shadow-emerald-600/25">
-                <Upload size={15}/> Publish Exam Paper to {testBatch}
+              {publishError && <p role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-sm font-semibold text-red-700 dark:text-red-300">{publishError} Your questions are still here.</p>}
+              <button onClick={handlePublish} disabled={publishing} className="disabled:opacity-60 w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-bold transition shadow-lg shadow-slate-900/15">
+                <Upload size={15}/> {publishing ? "Publishing..." : `Publish Exam Paper to ${myCourses.find((c) => c.id === testCourseId)?.title || testBatch}`}
               </button>
             </div>)}
         </div>)}
@@ -1090,12 +1110,12 @@ export default function TeacherDashboard() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-slate-900 dark:text-white">Published Tests</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{tests.length} active exam papers · Search by unique Test ID or Title</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{tests.length} active exam papers · Search by unique Test ID or Title</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <div className="relative">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                <input aria-label="Search by Test ID (GPA-TEST-...) or Title"
                   type="text"
                   value={testSearchQuery}
                   onChange={(e) => setTestSearchQuery(e.target.value)}
@@ -1111,28 +1131,28 @@ export default function TeacherDashboard() {
 
           {filteredTestsList.length === 0 ? (<div className="rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
               <FileText size={36} className="mx-auto text-slate-300 dark:text-slate-600 mb-3"/>
-              <p className="text-sm font-bold text-slate-500">No matching tests found</p>
+              <p className="text-sm font-bold text-slate-500 dark:text-slate-400">No matching tests found</p>
             </div>) : (<div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
                     <tr>
-                      {["Test ID", "Title", "Faculty", "Subject", "Duration", "Qs", "Marks", "Submissions", "Avg Score", ""].map((h) => (<th key={h} className="px-3 py-3 text-left font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>))}
+                      {["Test ID", "Title", "Faculty", "Subject", "Duration", "Qs", "Marks", "Submissions", "Avg Score", ""].map((h) => (<th key={h} className="px-3 py-3 text-left font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {filteredTestsList.map((t) => (<tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
                         <td className="px-3 py-3 font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">{t.testCode || t.id}</td>
                         <td className="px-3 py-3 font-bold text-slate-900 dark:text-white max-w-[180px] truncate">{t.title}</td>
-                        <td className="px-3 py-3 text-slate-500 whitespace-nowrap">{t.createdByName || "GPA Faculty"}</td>
-                        <td className="px-3 py-3 text-slate-500">{t.subject}</td>
-                        <td className="px-3 py-3 text-slate-500 whitespace-nowrap">{t.duration}m</td>
+                        <td className="px-3 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{t.createdByName || "GPA Faculty"}</td>
+                        <td className="px-3 py-3 text-slate-500 dark:text-slate-400">{t.subject}</td>
+                        <td className="px-3 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{t.duration}m</td>
                         <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">{t.totalQuestions}</td>
                         <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">{t.totalMarks}</td>
                         <td className="px-3 py-3 font-bold text-emerald-700 dark:text-emerald-400">{t.submissions}</td>
                         <td className="px-3 py-3 font-bold text-slate-700 dark:text-slate-300">{t.avgScore}</td>
                         <td className="px-3 py-3">
-                          <Link href={`/mock-tests/${t.id}/take`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition whitespace-nowrap">
+                          <Link href={`/mock-tests/${t.id}/take`} target="_blank" rel="opener" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition whitespace-nowrap">
                             Preview <Eye size={10}/>
                           </Link>
                         </td>
@@ -1149,15 +1169,15 @@ export default function TeacherDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-slate-900 dark:text-white">Exam Participants & Proctoring Audit</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Live candidate telemetry, takeovers, long absences, and result release controls</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live candidate telemetry, takeovers, long absences, and result release controls</p>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap">
               {/* Exam Selector */}
-              <select
+              <select aria-label="Filter submissions by test"
                 value={selectedTestFilter}
                 onChange={(e) => setSelectedTestFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-emerald-500 shadow-xs"
+                className="w-full sm:w-72 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-emerald-500 shadow-xs"
               >
                 <option value="all">All Exam Papers ({tests.length})</option>
                 {tests.map((t) => (
@@ -1182,11 +1202,11 @@ export default function TeacherDashboard() {
                         ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
                         : isReleased
                         ? "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                        : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20"
+                        : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-slate-900/15"
                     }`}
                   >
                     {!teacherCanReleaseResults ? (
-                      <><Lock size={13} className="text-amber-600" /> Release Locked (Awaiting Admin Enable)</>
+                      <><Lock size={13} className="text-amber-600 dark:text-amber-400" /> Release Locked (Awaiting Admin Enable)</>
                     ) : isReleased ? (
                       <><Lock size={13} className="text-amber-500" /> Results Released (Click to Hold)</>
                     ) : (
@@ -1206,15 +1226,15 @@ export default function TeacherDashboard() {
                   <ShieldAlert size={15} className="text-emerald-500"/>
                   Participants Roster & Evaluation Matrix
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">Click the eye icon to inspect candidate answer sheet and chronological timeline</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Click the eye icon to inspect candidate answer sheet and chronological timeline</p>
               </div>
-              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 {submissions.filter(s => selectedTestFilter === "all" || s.testId === selectedTestFilter).length} Candidates
               </span>
             </div>
 
             {submissions.filter(s => selectedTestFilter === "all" || s.testId === selectedTestFilter).length === 0 ? (
-              <div className="p-12 text-center text-xs text-slate-400">
+              <div className="p-12 text-center text-xs text-slate-500 dark:text-slate-400">
                 <Users size={32} className="mx-auto text-slate-300 dark:text-slate-600 mb-2"/>
                 No candidate attempts logged for this exam paper yet. Students attempting the test will show up here in real-time.
               </div>
@@ -1224,7 +1244,7 @@ export default function TeacherDashboard() {
                   <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
                     <tr>
                       {["Roll No", "Name", "Branch / Batch", "Email", "Marks", "Warnings", "Takeovers", "Long Absences", "Left to Grade", "Actions"].map((h) => (
-                        <th key={h} className="px-3 py-3 text-left font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>
+                        <th key={h} className={`px-3 py-3 text-left font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap ${h === "Actions" ? "sticky right-0 bg-slate-50 dark:bg-slate-800 border-l border-slate-100 dark:border-slate-700" : ""}`}>{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -1234,47 +1254,48 @@ export default function TeacherDashboard() {
                       .map((sub, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
                           <td className="px-3 py-3 font-mono font-bold text-slate-500 dark:text-slate-400">
-                            {sub.rollNo || `240032013${String(idx + 10).padStart(4, '0')}`}
+                            {sub.rollNo || "—"}
                           </td>
                           <td className="px-3 py-3">
-                            <div className="font-bold text-slate-900 dark:text-white">{sub.candidateName || "CHANDAN KUMAR MANDAL"}</div>
+                            <div className="font-bold text-slate-900 dark:text-white">{sub.candidateName || "Unknown student"}</div>
                           </td>
                           <td className="px-3 py-3 text-slate-600 dark:text-slate-300">
-                            {sub.branch || "Computer Science (AI & ML)"}
+                            {sub.branch || "—"}
                           </td>
-                          <td className="px-3 py-3 text-slate-400 truncate max-w-[140px]">
-                            {sub.candidateEmail || "student@gpaacademy.in"}
+                          <td className="px-3 py-3 text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
+                            {sub.candidateEmail || "—"}
                           </td>
                           <td className="px-3 py-3 font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                             {sub.score !== undefined ? `${Number(sub.score).toFixed(2)} / ${sub.totalMarks || 30}` : "Not Attempted"}
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap">
-                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
                               (sub.warnings || sub.violations || 0) > 0 ? "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400" : "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                             }`}>
                               {sub.warnings ?? sub.violations ?? 0}
                             </span>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap">
-                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                              (sub.takeovers || 0) > 0 ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
+                              (sub.takeovers || 0) > 0 ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
                             }`}>
                               {sub.takeovers ?? 0}
                             </span>
                           </td>
-                          <td className="px-3 py-3 text-slate-500 whitespace-nowrap">
+                          <td className="px-3 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {sub.longAbsences ? `${sub.longAbsences}s` : "0s"}
                           </td>
-                          <td className="px-3 py-3 font-bold text-slate-400">
+                          <td className="px-3 py-3 font-bold text-slate-500 dark:text-slate-400">
                             {sub.leftToGrade ?? 0}
                           </td>
-                          <td className="px-3 py-3 whitespace-nowrap">
+                          <td className="px-3 py-3 whitespace-nowrap sticky right-0 bg-white dark:bg-slate-900 border-l border-slate-100 dark:border-slate-700">
                             <button
                               onClick={() => setSelectedCandidateAttempt(sub)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 font-bold transition text-xs"
+                              aria-label={`View attempt by ${sub.candidateName || "student"}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 font-bold transition text-xs"
                               title="View Candidate Answers & Proctoring Timeline"
                             >
-                              <Eye size={12}/> View Attempt
+                              <Eye size={14}/> <span className="hidden sm:inline">View Attempt</span>
                             </button>
                           </td>
                         </tr>
@@ -1288,36 +1309,34 @@ export default function TeacherDashboard() {
           {/* ════════ CANDIDATE ATTEMPT & PROCTORING TIMELINE MODAL (CampX Image Reference) ════════ */}
           {selectedCandidateAttempt && (
             <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200">
+              <div role="dialog" aria-modal="true" aria-label="Attempt details" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-5xl max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200">
                 {/* Header */}
-                <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/30">
+                <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/30">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-black">
                       <User size={20} />
                     </div>
                     <div>
                       <h3 className="text-base font-black text-slate-900 dark:text-white">
-                        {selectedCandidateAttempt.candidateName || "CHANDAN KUMAR MANDAL"}&apos;s Answers
+                        {selectedCandidateAttempt.candidateName || "Unknown student"}&apos;s Answers
                       </h3>
-                      <p className="text-xs text-slate-500">
-                        Roll: {selectedCandidateAttempt.rollNo || "2400320130076"} · {selectedCandidateAttempt.testTitle || "Mock Test"}
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Roll: {selectedCandidateAttempt.rollNo || "—"} · {selectedCandidateAttempt.testTitle || "Mock Test"}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300">
-                      {selectedCandidateAttempt.score || 16} / {selectedCandidateAttempt.totalMarks || 30} marks
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                      Time Up
+                      {selectedCandidateAttempt.score ?? "—"} / {selectedCandidateAttempt.totalMarks ?? "—"} marks
                     </span>
                     <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                       {selectedCandidateAttempt.warnings ?? 0} warnings
                     </span>
                     <button
                       onClick={() => setSelectedCandidateAttempt(null)}
-                      className="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition"
+                      aria-label="Close attempt details"
+                      className="p-2 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition"
                     >
                       <X size={16} />
                     </button>
@@ -1325,10 +1344,10 @@ export default function TeacherDashboard() {
                 </div>
 
                 {/* Body: Two Column View */}
-                <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
+                <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-[minmax(0,1fr)] divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
                   {/* Left Column: Questions & Student Answers */}
-                  <div className="lg:col-span-2 overflow-y-auto p-6 space-y-6">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-400">
+                  <div className="lg:col-span-2 lg:overflow-y-auto p-4 sm:p-6 space-y-6">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Evaluated Questions ({selectedCandidateAttempt.totalQuestions || 10})
                     </h4>
 
@@ -1362,12 +1381,12 @@ export default function TeacherDashboard() {
                           });
                       return resolvedQuestions.map((q, qIdx) => (
                       <div key={qIdx} className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/50 dark:bg-slate-800/20">
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-col-reverse items-start sm:flex-row sm:justify-between gap-2 gap-3">
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                            <span className="font-bold text-slate-400 mr-2">Q{q.qNum ?? (qIdx + 1)}.</span>
+                            <span className="font-bold text-slate-500 dark:text-slate-400 mr-2">Q{q.qNum ?? (qIdx + 1)}.</span>
                             {q.text}
                           </p>
-                          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-black ${
                             q.isUnattempted ? "bg-slate-200 dark:bg-slate-800 text-slate-600" : q.isCorrect !== false ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400" : "bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400"
                           }`}>
                             {q.isUnattempted ? "Unattempted" : q.isCorrect !== false ? `+${q.marks || 1} Correct` : "Incorrect"}
@@ -1395,12 +1414,12 @@ export default function TeacherDashboard() {
                                 <span>{opt}</span>
                                 <div className="flex items-center gap-1.5">
                                   {isSelected && (
-                                    <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-[9px] font-bold">
+                                    <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-[11px] font-bold">
                                       Candidate Choice
                                     </span>
                                   )}
                                   {isCorrect && (
-                                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                    <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                                       <CheckCircle2 size={12} /> Correct
                                     </span>
                                   )}
@@ -1422,8 +1441,8 @@ export default function TeacherDashboard() {
                   </div>
 
                   {/* Right Column: Chronological Proctoring Event Feed */}
-                  <div className="overflow-y-auto p-6 space-y-4 bg-slate-50/30 dark:bg-slate-900/50">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <div className="lg:overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-50/30 dark:bg-slate-900/50">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                       <ShieldAlert size={14} className="text-emerald-500" />
                       Proctoring Event Timeline
                     </h4>
@@ -1432,22 +1451,31 @@ export default function TeacherDashboard() {
                       <div className="relative pl-5">
                         <div className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-50 dark:ring-emerald-500/20" />
                         <div className="text-xs font-bold text-slate-900 dark:text-white">Exam Started</div>
-                        <div className="text-[10px] text-slate-400">Full-screen lock acquired · desktop Chrome</div>
                       </div>
 
-                      <div className="relative pl-5">
+                      {Number(selectedCandidateAttempt.longAbsences) > 0 && (<div className="relative pl-5">
                         <div className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-amber-500 ring-4 ring-amber-50 dark:ring-amber-500/20" />
                         <div className="text-xs font-bold text-slate-900 dark:text-white">Away for a Long Time</div>
-                        <div className="text-[10px] text-slate-400">
-                          {selectedCandidateAttempt.longAbsences ? `Away ${selectedCandidateAttempt.longAbsences}s` : "Away 3951s"} · desktop
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Away {selectedCandidateAttempt.longAbsences}s in total
                         </div>
-                      </div>
+                      </div>)}
 
-                      {(selectedCandidateAttempt.takeovers || 0) > 0 && (
+                      {(selectedCandidateAttempt.violationLog || []).map((entry, i) => (
+                        <div key={i} className="relative pl-5">
+                          <div className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-red-500 ring-4 ring-red-50 dark:ring-red-500/20" />
+                          <div className="text-xs font-bold text-red-600 dark:text-red-400">Warning {i + 1}: {violationLabel(entry.type)}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {new Date(entry.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "medium" })}
+                          </div>
+                        </div>
+                      ))}
+
+                      {!selectedCandidateAttempt.violationLog?.length && (selectedCandidateAttempt.takeovers || 0) > 0 && (
                         <div className="relative pl-5">
                           <div className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-red-500 ring-4 ring-red-50 dark:ring-red-500/20" />
                           <div className="text-xs font-bold text-red-600 dark:text-red-400">Takeover / Tab Switch Warning</div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             {selectedCandidateAttempt.takeovers} app switch event(s) logged by browser focus
                           </div>
                         </div>
@@ -1456,8 +1484,8 @@ export default function TeacherDashboard() {
                       <div className="relative pl-5">
                         <div className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-blue-500 ring-4 ring-blue-50 dark:ring-blue-500/20" />
                         <div className="text-xs font-bold text-slate-900 dark:text-white">Exam Completed & Submitted</div>
-                        <div className="text-[10px] text-slate-400">
-                          {selectedCandidateAttempt.submittedAt ? new Date(selectedCandidateAttempt.submittedAt).toLocaleTimeString() : "Completed on time"}
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {selectedCandidateAttempt.submittedAt ? new Date(selectedCandidateAttempt.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "Submission time not recorded"}
                         </div>
                       </div>
                     </div>
@@ -1472,7 +1500,7 @@ export default function TeacherDashboard() {
       {tab === "videos" && (<div className="space-y-5">
           <div>
             <h2 className="text-lg font-black text-slate-900 dark:text-white">Assign Video Lectures</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Link YouTube videos from GPA channel to student batches</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Link YouTube videos from GPA channel to student batches</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1486,20 +1514,22 @@ export default function TeacherDashboard() {
 
               <form onSubmit={handleAssignVideo} className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Lecture Title *</label>
-                  <input value={videoTitle} onChange={(e) => setVideoTitle(e.target.value)} required placeholder="e.g. Lec 05 — Vedic Math Fast Division" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition"/>
+                  <label htmlFor="teacher-dashboard-field-18" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Lecture Title *</label>
+                  <input id="teacher-dashboard-field-18" value={videoTitle} onChange={(e) => setVideoTitle(e.target.value)} required placeholder="e.g. Lec 05 — Vedic Math Fast Division" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition"/>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">YouTube URL *</label>
-                  <input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} required type="url" placeholder="https://www.youtube.com/watch?v=..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition"/>
+                  <label htmlFor="teacher-dashboard-field-19" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">YouTube URL *</label>
+                  <input id="teacher-dashboard-field-19" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} required type="url" placeholder="https://www.youtube.com/watch?v=..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition"/>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Assign to Batch</label>
-                  <select value={videoBatch} onChange={(e) => setVideoBatch(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
+                  <label htmlFor="teacher-dashboard-field-20" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Assign to Batch</label>
+                  <select id="teacher-dashboard-field-20" value={videoBatch} onChange={(e) => setVideoBatch(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
                     {BATCHES.map((b) => <option key={b}>{b}</option>)}
                   </select>
                 </div>
-                <button type="submit" className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-700 hover:to-rose-600 text-white text-sm font-bold transition shadow-md shadow-red-500/20">
+                <CourseSelect id="video-course" courses={myCourses} value={videoCourseId} onChange={setVideoCourseId} />
+                {videoError && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{videoError}</p>}
+                <button type="submit" className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-sm font-bold transition shadow-md shadow-slate-900/15">
                   <Upload size={14}/> Assign to Students
                 </button>
               </form>
@@ -1511,16 +1541,16 @@ export default function TeacherDashboard() {
               <div className="space-y-2 max-h-[400px] overflow-y-auto">
                 {videos.length === 0 ? (<div className="text-center py-8">
                     <Video size={28} className="mx-auto text-slate-300 dark:text-slate-600 mb-2"/>
-                    <p className="text-xs text-slate-400">No videos assigned yet</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">No videos assigned yet</p>
                   </div>) : videos.map((v) => (<div key={v.id} className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                     <div className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-500/10 flex items-center justify-center shrink-0">
                       <Video size={14} className="text-red-600 dark:text-red-400"/>
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{v.title}</p>
-                      <p className="text-[10px] text-slate-400">{v.batch} · {v.views} views</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{v.batch} · {v.views} views</p>
                     </div>
-                    <a href={v.youtubeUrl} target="_blank" rel="noreferrer" className="p-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-500 hover:text-red-600 transition">
+                    <a href={v.youtubeUrl} target="_blank" rel="noreferrer" className="p-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-red-600 transition">
                       <ArrowRight size={12}/>
                     </a>
                   </div>))}
@@ -1564,7 +1594,11 @@ export default function TeacherDashboard() {
           negativeMarks: q.negativeMarks ?? 0.25,
           explanation: q.explanation || "",
           textHi: q.textHi || "",
-          optionAHi: "", optionBHi: "", optionCHi: "", optionDHi: "", explanationHi: "",
+          optionAHi: q.optionAHi || "",
+          optionBHi: q.optionBHi || "",
+          optionCHi: q.optionCHi || "",
+          optionDHi: q.optionDHi || "",
+          explanationHi: q.explanationHi || "",
           imageUrl: q.imageUrl || "",
         });
 
@@ -1583,7 +1617,7 @@ export default function TeacherDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <BookOpen size={18} className="text-blue-600" />
+                  <BookOpen size={18} className="text-blue-600 dark:text-blue-400" />
                   {activeBank ? activeBank.bankTitle : "Permanent Faculty Question Bank (Database)"}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1631,9 +1665,9 @@ export default function TeacherDashboard() {
             {/* Search & Section Filter Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-8 relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input
-                  type="text"
+                  type="text" aria-label="Search question bank"
                   value={activeBank ? insideBankSearch : qbSearch}
                   onChange={(e) => (activeBank ? setInsideBankSearch(e.target.value) : setQbSearch(e.target.value))}
                   placeholder={activeBank ? "Search inside this Question Bank by keyword, option, or topic..." : "Search across ALL Question Banks by keyword, teacher name, batch, or section..."}
@@ -1641,7 +1675,7 @@ export default function TeacherDashboard() {
                 />
               </div>
               <div className="sm:col-span-4">
-                <select
+                <select aria-label="Filter questions by section"
                   value={qbSectionFilter}
                   onChange={(e) => setQbSectionFilter(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold outline-none focus:border-blue-500"
@@ -1661,10 +1695,10 @@ export default function TeacherDashboard() {
                   <div key={grp.bankId} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 flex flex-col justify-between gap-4 hover:border-blue-400 transition">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-[10px] font-bold uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-[11px] font-bold uppercase">
                           {grp.stream}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 text-[10px] font-extrabold">
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 text-[11px] font-extrabold">
                           {grp.items.length} Questions
                         </span>
                       </div>
@@ -1709,17 +1743,17 @@ export default function TeacherDashboard() {
                     <div key={q.id || idx} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-[10px] font-bold uppercase">
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-[11px] font-bold uppercase">
                             {q.stream || "General"}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">
                             {q.section || "General"}
                           </span>
-                          <span className="text-[10px] text-slate-500">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             By: <strong>{q.createdByName || "GPA Faculty"}</strong>
                           </span>
                           {!activeBank && q.bankTitle && (
-                            <span className="text-[10px] text-slate-400 truncate max-w-[160px]">· {q.bankTitle}</span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">· {q.bankTitle}</span>
                           )}
                         </div>
                         <div className="flex items-center gap-2">
@@ -1788,7 +1822,7 @@ export default function TeacherDashboard() {
                   );
                 })}
                 {filteredQuestions.length === 0 && (
-                  <div className="text-center py-10 text-xs text-slate-400">
+                  <div className="text-center py-10 text-xs text-slate-500 dark:text-slate-400">
                     No matching questions found for this keyword/section filter.
                   </div>
                 )}
@@ -1796,7 +1830,7 @@ export default function TeacherDashboard() {
             )}
 
             {questionBank.length === 0 && (
-              <div className="text-center py-10 text-xs text-slate-400">
+              <div className="text-center py-10 text-xs text-slate-500 dark:text-slate-400">
                 No Question Banks saved yet. Import an Excel/XML file in Build Exam Paper or save manual questions to build your permanent Question Bank.
               </div>
             )}

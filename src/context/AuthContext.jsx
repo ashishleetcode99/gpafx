@@ -1,9 +1,9 @@
 "use client";
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getStoredToken, getStoredUser, isBorrowedLogin, saveLogin, saveUser, clearLogin } from "@/utils/authSession";
 
-const TOKEN_KEY = "gpa_auth_token";
-const USER_KEY = "gpa_auth_user";
+export { getStoredToken };
 
 function roleHome(role) {
   return role === "admin"
@@ -13,18 +13,15 @@ function roleHome(role) {
     : "/dashboard/student";
 }
 
-export function getStoredToken() {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
-
 const AuthContext = createContext({
   user: null,
   authLoading: true,
   login: async () => ({ success: false }),
   register: async () => ({ success: false }),
+  verifyRegistration: async () => ({ success: false }),
   sendOtp: async () => ({ success: false }),
   verifyOtpLogin: async () => ({ success: false }),
+  resetPassword: async () => ({ success: false }),
   logout: async () => {},
   updateUser: () => {},
 });
@@ -37,10 +34,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let active = true;
     async function restoreSession() {
-      const token = localStorage.getItem(TOKEN_KEY);
-      const savedUser = localStorage.getItem(USER_KEY);
+      const token = getStoredToken();
+      const savedUser = getStoredUser();
       if (!token) {
-        localStorage.removeItem(USER_KEY);
         if (active) {
           setUser(null);
           setAuthLoading(false);
@@ -48,27 +44,21 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      if (savedUser) {
-        try {
-          if (active) setUser(JSON.parse(savedUser));
-        } catch {
-          localStorage.removeItem(USER_KEY);
-        }
-      }
+      if (savedUser && active) setUser(savedUser);
 
       try {
         const res = await fetch("/api/auth/me", {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         });
+        if (getStoredToken() !== token) return; // signed in as someone else meanwhile
         if (!res.ok) {
-          localStorage.removeItem(TOKEN_KEY);
-          localStorage.removeItem(USER_KEY);
+          clearLogin();
           if (active) setUser(null);
         } else {
           const json = await res.json();
           if (json.success && json.data) {
-            localStorage.setItem(USER_KEY, JSON.stringify(json.data));
+            saveUser(json.data);
             if (active) setUser(json.data);
           }
         }
@@ -87,8 +77,7 @@ export function AuthProvider({ children }) {
   const persistSession = (authUser, token) => {
     if (!authUser || !token) return false;
     setUser(authUser);
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(authUser));
+    saveLogin(authUser, token);
     router.push(roleHome(authUser.role));
     return true;
   };
@@ -111,60 +100,48 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const register = async (name, email, password, phone = "") => {
+  // Always resolves to { success, message, data, token }, so forms can show the server's own message
+  const postAuth = async (path, body) => {
     try {
-      const res = await fetch("/api/auth/register", {
+      const res = await fetch(`/api/auth/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, phone }),
+        body: JSON.stringify(body),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) {
-        return { success: false, message: json.message || "Registration failed." };
-      }
-      persistSession(json.data, json.token);
-      return { success: true, data: json.data };
-    } catch {
-      return { success: false, message: "Unable to reach registration server. Please try again." };
+      return { ...json, success: res.ok && Boolean(json.success), message: json.message || "Something went wrong. Please try again." };
+    } catch (error) {
+      console.error(`Request to ${path} failed:`, error);
+      return { success: false, message: "Could not reach the server. Check your connection and try again." };
     }
   };
 
-  const sendOtp = async (contact) => {
-    try {
-      const res = await fetch("/api/auth/send-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contact }),
-      });
-      return await res.json();
-    } catch {
-      return { success: false, message: "Failed to dispatch verification code." };
-    }
+  /** Emails a code. The account is created by verifyRegistration. */
+  const register = (name, email, password, phone = "") => postAuth("register", { name, email, password, phone });
+
+  const verifyRegistration = async (signupId, otp) => {
+    const res = await postAuth("register/verify", { signupId, otp });
+    if (res.success) persistSession(res.data, res.token);
+    return res;
   };
+
+  /** purpose: "login" or "reset" */
+  const sendOtp = (contact, purpose = "login") => postAuth("send-otp", { contact, purpose });
 
   const verifyOtpLogin = async (contact, otp) => {
-    try {
-      const res = await fetch("/api/auth/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contact, otp }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        return { success: false, message: json.message || "Invalid or expired OTP." };
-      }
-      persistSession(json.data, json.token);
-      return { success: true, data: json.data };
-    } catch {
-      return { success: false, message: "Verification failed. Please try again." };
-    }
+    const res = await postAuth("verify-otp", { contact, otp });
+    if (res.success) persistSession(res.data, res.token);
+    return res;
   };
 
+  const resetPassword = (email, otp, newPassword) => postAuth("reset-password", { email, otp, newPassword });
+
   const logout = async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
+    const token = getStoredToken();
     if (token) {
       try {
-        await fetch("/api/auth/logout", {
+        // A borrowed login still belongs to the tab it came from, so only this tab leaves it
+        await fetch(`/api/auth/logout${isBorrowedLogin() ? "?thisTabOnly=1" : ""}`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -173,8 +150,7 @@ export function AuthProvider({ children }) {
       }
     }
     setUser(null);
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    clearLogin();
     router.push("/login");
   };
 
@@ -182,7 +158,7 @@ export function AuthProvider({ children }) {
     setUser((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...patch };
-      localStorage.setItem(USER_KEY, JSON.stringify(next));
+      saveUser(next);
       return next;
     });
   };
@@ -194,8 +170,10 @@ export function AuthProvider({ children }) {
         authLoading,
         login,
         register,
+        verifyRegistration,
         sendOtp,
         verifyOtpLogin,
+        resetPassword,
         logout,
         updateUser,
       }}

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { mockTestsData } from "@/data/mock-data";
 import { getTestById } from "@/utils/content-store";
 import { useAuth } from "@/context/AuthContext";
 import { fetchMockTestById, fetchMockTestResult } from "@/api/apiClient";
@@ -27,10 +26,11 @@ import {
 
 export default function ResultPage({ params }) {
   const resolvedParams = params ?? null;
-  const id = resolvedParams?.id || mockTestsData[0]?.id;
+  const id = resolvedParams?.id;
   const { user } = useAuth();
-  const [test, setTest] = useState(() => getTestById(id) || mockTestsData.find((t) => t.id === id) || mockTestsData[0]);
+  const [test, setTest] = useState(() => getTestById(id) || null);
   const [resultData, setResultData] = useState(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -55,12 +55,37 @@ export default function ResultPage({ params }) {
         }
       } catch {}
     };
-    loadResult();
+    loadResult().finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
   }, [id, user?.email, user?.id]);
 
-  if (!resultData) return null;
+  if (!resultData || !test) {
+    return (
+      <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-6 text-center">
+        {loaded ? (
+          <div className="max-w-md">
+            <h1 className="text-2xl font-black">No result for this test yet</h1>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Take the test and submit it, and your score will show up here. If you have already submitted it, check your connection and reload this page.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link href={`/mock-tests/${id}/take`} className="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition">
+                Open this test
+              </Link>
+              <Link href="/mock-tests" className="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-700 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                All mock tests
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <p role="status" className="text-sm font-semibold text-slate-600 dark:text-slate-400">Loading your result...</p>
+        )}
+      </main>
+    );
+  }
 
+  // The bundled offline copy has no answers; only the API can supply them
+  const hasAnswerKey = test.questions.some((q) => (q.correctAnswer ?? q.correct ?? q.blankAnswer) !== undefined);
   const totalAttempted = (resultData.correctCount || 0) + (resultData.wrongCount || 0);
   const accuracy = Math.round(((resultData.correctCount || 0) / Math.max(1, totalAttempted)) * 100);
   const rawScore = resultData.totalScore !== undefined ? resultData.totalScore : resultData.score;
@@ -79,6 +104,12 @@ export default function ResultPage({ params }) {
   const isStaff = user?.role === "teacher" || user?.role === "admin";
   const isHeldPendingRelease = !isStaff && (resultData.resultsReleased === false || resultData.pendingRelease === true);
 
+  const lateNotice = resultData.lateSubmission && (
+    <p role="status" className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-900 dark:text-amber-200">
+      This test was submitted after time ran out, so only the answers saved before the deadline were counted.
+    </p>
+  );
+
   if (isHeldPendingRelease) {
     return (
       <div className="min-h-screen bg-[#fbf8f3] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 sm:p-6">
@@ -96,17 +127,19 @@ export default function ResultPage({ params }) {
             </p>
           </div>
 
+          {lateNotice && <div className="mb-4">{lateNotice}</div>}
+
           <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs">
             <div>
-              <p className="text-slate-400 font-bold uppercase text-[10px]">Attempted</p>
+              <p className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[11px]">Attempted</p>
               <p className="mt-1 font-black text-slate-900 dark:text-white">{resultData.answeredCount ?? 0} / {resultData.totalQuestions || test.questions.length}</p>
             </div>
             <div>
-              <p className="text-slate-400 font-bold uppercase text-[10px]">Time Taken</p>
+              <p className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[11px]">Time Taken</p>
               <p className="mt-1 font-black text-slate-900 dark:text-white">{formatDuration(resultData.timeSpent || 0)}</p>
             </div>
             <div>
-              <p className="text-slate-400 font-bold uppercase text-[10px]">Proctor Status</p>
+              <p className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[11px]">Proctor Status</p>
               <p className="mt-1 font-black text-emerald-600">{(resultData.violations || 0) === 0 ? "Clean" : `${resultData.violations} Warnings`}</p>
             </div>
           </div>
@@ -138,7 +171,7 @@ export default function ResultPage({ params }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans pb-24 transition-colors">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans pb-24 transition-colors">
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-slate-950 via-[#071630] to-slate-950 text-white py-12 px-4 sm:px-6 border-b border-slate-800">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -153,15 +186,17 @@ export default function ResultPage({ params }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href={`/mock-tests/${test.id}/take`}
-              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition border border-white/20 flex items-center gap-1.5"
-            >
-              <RotateCcw size={14} /> Retake Test
-            </Link>
+            {!(test.maxAttempts > 0 && test.attemptsUsed >= test.maxAttempts) && (
+              <Link
+                href={`/mock-tests/${test.id}/take`}
+                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition border border-white/20 flex items-center gap-1.5"
+              >
+                <RotateCcw size={14} /> Retake Test
+              </Link>
+            )}
             <Link
               href="/dashboard/student?tab=tests"
-              className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition shadow-lg shadow-red-600/30 flex items-center gap-1.5"
+              className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition shadow-lg shadow-slate-900/15 flex items-center gap-1.5"
             >
               <ArrowLeft size={14} /> Back to Student Dashboard
             </Link>
@@ -171,24 +206,25 @@ export default function ResultPage({ params }) {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-8">
         {/* Scorecard KPI Cards */}
+        {lateNotice && <div className="mb-4">{lateNotice}</div>}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {/* Card 1: Total Score */}
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-black/40 flex flex-col justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Net Score</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Net Score</span>
             <div className="my-3 text-3xl sm:text-4xl font-black text-red-600 dark:text-red-500">
-              {scoreNum} <span className="text-xs text-slate-400 font-bold">/ {test.totalMarks}</span>
+              {scoreNum} <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">/ {test.totalMarks}</span>
             </div>
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-emerald-600 dark:text-emerald-400">
                 {scoreNum >= (test.totalMarks * 0.35) ? "Passed Benchmark" : "Needs Revision"}
               </span>
-              <span className="text-slate-400 font-mono">{percentage}%</span>
+              <span className="text-slate-500 dark:text-slate-400 font-mono">{percentage}%</span>
             </div>
           </div>
 
           {/* Card 2: Accuracy & Counts */}
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-black/40 flex flex-col justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Accuracy Rate</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Accuracy Rate</span>
             <div className="my-3 text-3xl sm:text-4xl font-black text-slate-900 dark:text-white">{accuracy}%</div>
             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between">
               <span className="text-emerald-600 font-bold">{resultData.correctCount || 0} Correct</span>
@@ -198,7 +234,7 @@ export default function ResultPage({ params }) {
 
           {/* Card 3: Time Spent */}
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-black/40 flex flex-col justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Time Spent</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Time Spent</span>
             <div className="my-3 text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
               {formatDuration(resultData.timeSpent || 0)}
             </div>
@@ -209,7 +245,7 @@ export default function ResultPage({ params }) {
 
           {/* Card 4: Proctor Integrity */}
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-black/40 flex flex-col justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Proctor Integrity</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Proctor Integrity</span>
             <div className="my-3 text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
               {(resultData.violations || 0) === 0 ? (
                 <>
@@ -293,13 +329,18 @@ export default function ResultPage({ params }) {
                 Verify each question against official answers, your selections, and faculty step-by-step shortcuts.
               </p>
             </div>
-            <div className="text-xs font-bold text-slate-500">
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
               Total {test.questions.length} Questions Reviewed
             </div>
           </div>
 
+          {!hasAnswerKey && (
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              The official answers could not be loaded. Refresh the page to try again.
+            </p>
+          )}
           <div className="space-y-8">
-            {test.questions.map((q, idx) => {
+            {hasAnswerKey && test.questions.map((q, idx) => {
               const selected = resultData.selectedAnswers?.[idx];
               const isUnattempted = selected === undefined || selected === "";
               const qOptions = Array.isArray(q.options) && q.options.length > 0
@@ -370,12 +411,12 @@ export default function ResultPage({ params }) {
                             <span>{opt}</span>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {isOptionCorrect && (
-                                <span className="px-2 py-0.5 rounded text-[10px] uppercase font-black bg-emerald-600 text-white">
+                                <span className="px-2 py-0.5 rounded text-[11px] uppercase font-black bg-emerald-600 text-white">
                                   Correct Key
                                 </span>
                               )}
                               {isUserChoice && !isCorrect && (
-                                <span className="px-2 py-0.5 rounded text-[10px] uppercase font-black bg-red-600 text-white">
+                                <span className="px-2 py-0.5 rounded text-[11px] uppercase font-black bg-red-600 text-white">
                                   Your Choice
                                 </span>
                               )}
@@ -408,6 +449,6 @@ export default function ResultPage({ params }) {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

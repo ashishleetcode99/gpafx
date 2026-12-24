@@ -3,11 +3,13 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "
 import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { AuthProvider } from "@/context/AuthContext";
+import { fetchCoursePreview } from "@/api/apiClient";
 
 // Eager Home for fastest FCP/LCP, lazy-loaded routes for code splitting
 import Home from "@/pages/Home";
 const About = lazy(() => import("@/pages/About"));
 const Contact = lazy(() => import("@/pages/Contact"));
+import CourseLoader from "@/components/CourseLoader";
 const Courses = lazy(() => import("@/pages/Courses"));
 const CourseDetailsPage = lazy(() => import("@/pages/CourseDetails"));
 const CoursePaymentPage = lazy(() => import("@/pages/CoursePayment"));
@@ -19,6 +21,7 @@ const TakeTestPage = lazy(() => import("@/pages/TakeTest"));
 const TestResultPage = lazy(() => import("@/pages/TestResult"));
 const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
+const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const StudentDashboard = lazy(() => import("@/pages/StudentDashboard"));
 const TeacherDashboard = lazy(() => import("@/pages/TeacherDashboard"));
 const AdminDashboard = lazy(() => import("@/pages/AdminDashboard"));
@@ -65,17 +68,22 @@ function ScrollToTop() {
 
 function CourseDetailsRoute() {
   const params = useParams();
-  return <CourseDetailsPage params={params} />;
+  return <CourseLoader slug={params.slug}>{(course) => <CourseDetailsPage course={course} />}</CourseLoader>;
+}
+
+function CoursePreviewRoute() {
+  const params = useParams();
+  return <CourseLoader slug={params.slug} load={fetchCoursePreview}>{(course) => <CourseDetailsPage course={course} preview />}</CourseLoader>;
 }
 
 function CoursePaymentRoute() {
   const params = useParams();
-  return <CoursePaymentPage params={params} />;
+  return <CourseLoader slug={params.slug}>{(course) => <CoursePaymentPage course={course} />}</CourseLoader>;
 }
 
 function CourseLearnRoute() {
   const params = useParams();
-  return <CourseLearnPage params={params} />;
+  return <CourseLoader slug={params.slug}>{(course) => <CourseLearnPage course={course} />}</CourseLoader>;
 }
 
 function TakeTestRoute() {
@@ -103,6 +111,7 @@ export default function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/courses" element={<Courses />} />
             <Route path="/courses/:slug" element={<CourseDetailsRoute />} />
+            <Route path="/courses/:slug/preview" element={<CoursePreviewRoute />} />
             <Route path="/courses/:slug/payment" element={<CoursePaymentRoute />} />
             <Route path="/courses/:slug/learn" element={<CourseLearnRoute />} />
             <Route path="/study-materials" element={<FreeNotes />} />
@@ -114,6 +123,7 @@ export default function App() {
             <Route path="/mock-tests/:id/result" element={<TestResultRoute />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
 
             {/* Dashboard & Portals */}
             <Route

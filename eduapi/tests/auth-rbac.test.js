@@ -1,6 +1,8 @@
-import test from 'node:test';
+import { brevo } from './helpers/offline.js'; // first: keeps this test away from the real database and Brevo
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import mongoose from 'mongoose';
 import {
   hashPassword,
   verifyPassword,
@@ -14,6 +16,8 @@ import authRoutes from '../src/routes/auth.routes.js';
 import enrollmentRoutes from '../src/routes/enrollment.routes.js';
 import settingsRoutes from '../src/routes/settings.routes.js';
 import { db } from '../src/data/dbStore.js';
+
+after(() => mongoose.disconnect());
 
 function createTestServer() {
   const app = express();
@@ -69,8 +73,15 @@ test('HTTP Auth & RBAC integration: login, registration least-privilege, privile
         role: 'admin',
       }),
     });
-    assert.equal(regRes.status, 201);
-    const regJson = await regRes.json();
+    assert.equal(regRes.status, 202);
+    const { data: signup } = await regRes.json();
+    const verifyRes = await fetch(`${base}/api/auth/register/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ signupId: signup.signupId, otp: brevo.lastCode(testEmail), role: 'admin' }),
+    });
+    assert.equal(verifyRes.status, 201);
+    const regJson = await verifyRes.json();
     assert.equal(regJson.data.role, 'student');
     assert.equal(regJson.data.passwordHash, undefined);
     const studentToken = regJson.token;
@@ -129,7 +140,19 @@ test('HTTP Auth & RBAC integration: login, registration least-privilege, privile
     const enrJson = await enrRes.json();
     assert.equal(enrJson.count, 0);
 
-    // 8. Logout invalidates the session token
+    // 8. Leaving a login in one tab keeps it working in the other tab, but clears the cookie
+    const tabLogout = await fetch(`${base}/api/auth/logout?thisTabOnly=1`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    assert.equal(tabLogout.status, 200);
+    assert.match(tabLogout.headers.get('set-cookie'), /^gpa_token=;/);
+    const otherTab = await fetch(`${base}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    assert.equal(otherTab.status, 200);
+
+    // 9. Logout invalidates the session token
     const logoutRes = await fetch(`${base}/api/auth/logout`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${studentToken}` },

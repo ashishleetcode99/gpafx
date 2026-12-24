@@ -1,5 +1,57 @@
 import { db } from '../data/dbStore.js';
+import { canManageMaterial, canUseMaterial, courseForMaterial } from '../data/courseAccess.js';
+import { DEFAULT_MAX_WARNINGS, HIGHEST_MAX_WARNINGS, deadlineFor, isPastDeadline, isValidMaxWarnings, marksFor, secondsLeft, startBlockedReason, mergeViolationLog, warningsUsedUp } from '../data/examRules.js';
+import { gradeAttempt } from '../data/examGrading.js';
 import { recordAuditLog } from '../middleware/auth.middleware.js';
+
+const isStaffUser = (user) => user?.role === 'teacher' || user?.role === 'admin';
+
+const NOT_BOUGHT = 'This test is for students of its course. Buy the course to take it.';
+const NOT_YOURS = 'This test belongs to another teacher.';
+
+/** Sends a teacher away from another teacher's test. Returns whether it answered. */
+const refusedAsOther = (req, res, test) => {
+  if (canManageMaterial(req.authUser, test)) return false;
+  res.status(403).json({ success: false, message: NOT_YOURS });
+  return true;
+};
+
+// Everything that would reveal the right option before results are released
+const stripAnswerKey = ({ correctAnswer, correct, blankAnswer, explanation, explanationHi, ...question }) => question;
+
+// Older questions carry no marks of their own, so students are told what the grading will use
+const withMarks = (test) => ({
+  ...test,
+  questions: (test.questions || []).map((q) => {
+    const { marks, negativeMarks } = marksFor(test, q);
+    return { ...q, marks: Number(marks.toFixed(2)), negativeMarks: Number(negativeMarks.toFixed(2)) };
+  }),
+});
+
+const withoutAnswerKeys = (test) => ({
+  ...test,
+  questions: withMarks(test).questions.map(stripAnswerKey),
+});
+
+// Shown to students who have not started: the paper itself stays on the server
+const withoutQuestions = (test) => ({
+  ...test,
+  totalQuestions: test.totalQuestions || test.questions?.length || 0,
+  questions: [],
+});
+
+const studentKey = (user) => user.email || user.id;
+
+const countOwnAttempts = (testId, user) => {
+  const ids = [user.id, user.email].filter(Boolean).map((v) => String(v).toLowerCase());
+  return db.getAttemptsByTest(testId).filter((a) => ids.includes(String(a.studentId).toLowerCase())).length;
+};
+
+const withServerClock = (session) =>
+  session.deadlineAt ? { ...session, remainingSeconds: secondsLeft(session) } : session;
+
+const findOwnAttempt = (testId, user) =>
+  db.getAttemptByTest(testId, user.email) || db.getAttemptByTest(testId, user.id);
 
 export const formatParticipantTelemetry = (attempt) => {
   const user = db.getUserById(attempt.studentId) || db.getUserByEmail(attempt.studentId);
@@ -36,6 +88,7 @@ export const formatParticipantTelemetry = (attempt) => {
     questionStatus: attempt.questionStatus || {},
     warnings,
     violations: warnings,
+    violationLog: attempt.violationLog || [],
     takeovers,
     terminated: attempt.terminated || false,
     longAbsences,
@@ -67,6 +120,11 @@ export const getMockTests = (req, res) => {
       );
     }
 
+    // Staff get the tests they manage; students and visitors the free ones and those of their courses
+    list = isStaffUser(req.authUser)
+      ? list.filter((t) => canManageMaterial(req.authUser, t))
+      : list.filter((t) => canUseMaterial(req.authUser, t)).map(withoutQuestions);
+
     return res.json({ success: true, count: list.length, data: list });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -82,22 +140,25 @@ export const getMockTestById = (req, res) => {
       return res.status(404).json({ success: false, message: "Mock test not found" });
     }
 
-    // Security check: if taking the test, strip out correctAnswer and explanation
-    if (mode === 'take') {
-      const sanitizedQuestions = (test.questions || []).map(q => {
-        const { correctAnswer, explanation, ...rest } = q;
-        return rest;
-      });
-      return res.json({
-        success: true,
-        data: {
-          ...test,
-          questions: sanitizedQuestions
-        }
-      });
+    const isStaff = isStaffUser(req.authUser);
+    if (isStaff && refusedAsOther(req, res, test)) return undefined;
+    const ownAttempt = req.authUser && findOwnAttempt(test.id, req.authUser);
+    if (!isStaff && !ownAttempt && !(req.authUser && db.getExamSession(test.id, studentKey(req.authUser)))) {
+      if (!canUseMaterial(req.authUser, test)) {
+        return res.status(403).json({ success: false, message: NOT_BOUGHT, courseId: test.courseId });
+      }
+      return res.json({ success: true, data: { ...withoutQuestions(test), attemptsUsed: 0 } });
+    }
+    const attemptsUsed = countOwnAttempts(test.id, req.authUser);
+
+    // Answer keys go only to staff, or to a student reviewing their own
+    // submitted attempt after the results have been released.
+    const canReview = isStaff || (test.resultsReleased === true && ownAttempt);
+    if (mode === 'take' || !canReview) {
+      return res.json({ success: true, data: { ...withoutAnswerKeys(test), attemptsUsed } });
     }
 
-    return res.json({ success: true, data: test });
+    return res.json({ success: true, data: { ...withMarks(test), attemptsUsed } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -114,8 +175,48 @@ export const getExamSession = (req, res) => {
     const session = db.getExamSession(test.id, studentId);
     return res.json({
       success: true,
-      data: session,
+      data: session && withServerClock(session),
       serverTime: new Date().toISOString(),
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/**
+ * POST /api/mock-tests/:id/start
+ * Begins an attempt, or resumes the open one. This is the only place a student gets the
+ * questions of a test they have not taken yet.
+ */
+export const startExam = (req, res) => {
+  try {
+    const test = db.getMockTestById(req.params.id);
+    if (!test) {
+      return res.status(404).json({ success: false, message: 'Mock test not found' });
+    }
+    if (isStaffUser(req.authUser) && refusedAsOther(req, res, test)) return undefined;
+    const studentId = studentKey(req.authUser);
+    let session = db.getExamSession(test.id, studentId);
+
+    // An open attempt can always be reopened; its own deadline still applies
+    if (!session?.deadlineAt) {
+      const blocked = isStaffUser(req.authUser)
+        ? null
+        : !canUseMaterial(req.authUser, test) ? NOT_BOUGHT : startBlockedReason(test, countOwnAttempts(test.id, req.authUser));
+      if (blocked) return res.status(403).json({ success: false, message: blocked });
+
+      const now = Date.now();
+      session = db.upsertExamSession({
+        testId: test.id,
+        studentId,
+        startedAt: new Date(now).toISOString(),
+        deadlineAt: new Date(deadlineFor(test, now)).toISOString(),
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: { test: withoutAnswerKeys(test), session: withServerClock(session) },
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -129,36 +230,34 @@ export const syncExamSession = (req, res) => {
     if (!test) {
       return res.status(404).json({ success: false, message: 'Mock test not found' });
     }
-    const studentId = req.authUser?.email || req.authUser?.id || req.body?.studentId;
-    if (!studentId) {
-      return res.status(400).json({ success: false, message: 'Student identity is required' });
+    const studentId = studentKey(req.authUser);
+    const session = db.getExamSession(test.id, studentId);
+    if (!session?.deadlineAt) {
+      return res.status(409).json({ success: false, message: 'This test has not been started.' });
     }
-    const {
-      selectedAnswers = {},
-      questionStatus = {},
-      currentQuestionIndex = 0,
-      currentSection = null,
-      remainingSeconds = null,
-      violationsCount = 0,
-      startedAt = null,
-    } = req.body || {};
+    if (isPastDeadline(session)) {
+      return res.status(409).json({ success: false, message: 'Time is over. Answers can no longer be changed.' });
+    }
+    if (warningsUsedUp(test, session)) {
+      return res.status(409).json({ success: false, message: 'The warning limit was reached. Answers can no longer be changed.' });
+    }
+    const { selectedAnswers, questionStatus, currentQuestionIndex, currentSection, violationsCount } = req.body || {};
+    const violationLog = mergeViolationLog(session.violationLog, req.body?.violationLog);
 
     const saved = db.upsertExamSession({
       testId: test.id,
       studentId,
-      selectedAnswers,
-      questionStatus,
+      selectedAnswers: selectedAnswers || {},
+      questionStatus: questionStatus || {},
       currentQuestionIndex: Number(currentQuestionIndex) || 0,
-      currentSection,
-      remainingSeconds: typeof remainingSeconds === 'number' ? Math.max(0, remainingSeconds) : null,
-      violationsCount: Number(violationsCount) || 0,
-      startedAt: startedAt || new Date().toISOString(),
-      status: 'IN_PROGRESS',
+      currentSection: currentSection || null,
+      violationsCount: Math.max(session.violationsCount || 0, Number(violationsCount) || 0, violationLog.length),
+      violationLog,
     });
 
     return res.json({
       success: true,
-      data: saved,
+      data: withServerClock(saved),
       syncedAt: saved.lastSyncedAt,
     });
   } catch (err) {
@@ -166,175 +265,60 @@ export const syncExamSession = (req, res) => {
   }
 };
 
+const sendSubmitted = (req, res, test, resultData) => {
+  const isReleased = test.resultsReleased === true;
+  const isStaff = isStaffUser(req.authUser);
+  const responsePayload = !isReleased && !isStaff
+    ? {
+        id: resultData.id,
+        testId: resultData.testId,
+        testTitle: resultData.testTitle,
+        totalQuestions: resultData.totalQuestions,
+        answeredCount: resultData.answeredCount,
+        totalMarks: resultData.totalMarks,
+        timeSpent: resultData.timeSpent,
+        violations: resultData.violations,
+        terminated: resultData.terminated,
+        violationTerminated: resultData.terminated,
+        submittedAt: resultData.submittedAt,
+        resultsReleased: false,
+        lateSubmission: resultData.lateSubmission,
+        pendingRelease: true,
+      }
+    : {
+        ...resultData,
+        resultsReleased: isReleased,
+        pendingRelease: !isReleased,
+      };
+
+  return res.status(200).json({
+    success: true,
+    message: isReleased || isStaff
+      ? "Test submitted and evaluated successfully"
+      : "Test submitted! Results will be visible after Faculty or Admin review.",
+    data: responsePayload
+  });
+};
+
 export const submitMockTest = (req, res) => {
   try {
     const { id } = req.params;
-    const {
-      studentId: bodyStudentId,
-      selectedAnswers = {},
-      questionStatus = {},
-      timeSpent = 0,
-      violationsCount = 0,
-      violationTerminated = false,
-      longAbsences = 0
-    } = req.body;
-
-    const studentId = req.authUser?.email || req.authUser?.id || bodyStudentId || "student@gpaacademy.in";
+    const studentId = studentKey(req.authUser);
     const test = db.getMockTestById(id);
     if (!test) {
       return res.status(404).json({ success: false, message: "Mock test not found" });
     }
 
-    // Server-side TCS iON objective & section-wise evaluation
-    let correctCount = 0;
-    let wrongCount = 0;
-    let rawScore = 0;
-    const questions = test.questions || [];
-    const defaultPosMarks = test.totalMarks && questions.length ? test.totalMarks / questions.length : 1.0;
-    const sectionBuckets = {};
+    const session = db.getExamSession(test.id, studentId);
+    if (!session?.deadlineAt) {
+      // The first submit may have been saved while its reply was lost, so a retry gets that result
+      const previous = findOwnAttempt(test.id, req.authUser);
+      if (previous) return sendSubmitted(req, res, test, previous);
+      return res.status(409).json({ success: false, message: 'This test has not been started.' });
+    }
 
-    questions.forEach((q, idx) => {
-      const secId = q.sectionId || q.section || "sec_general";
-      const secName = q.sectionName || q.section || test.subject || "General";
-      if (!sectionBuckets[secId]) {
-        sectionBuckets[secId] = {
-          sectionId: secId,
-          sectionName: secName,
-          total: 0,
-          answered: 0,
-          correct: 0,
-          wrong: 0,
-          unattempted: 0,
-          score: 0,
-        };
-      }
-      sectionBuckets[secId].total += 1;
-
-      const studentAnswer = selectedAnswers[idx] !== undefined ? selectedAnswers[idx] : selectedAnswers[String(idx)];
-      const qStatus = questionStatus[idx] || questionStatus[String(idx)];
-      // Per TCS rule: 'marked' without answer is not evaluated, 'answered' & 'answered_marked' with valid response are evaluated
-      const hasValidAnswer = studentAnswer !== undefined && studentAnswer !== null && studentAnswer !== "";
-      const posMarks = typeof q.marks === 'number' ? q.marks : defaultPosMarks;
-      const negMarks = typeof q.negativeMarks === 'number' ? q.negativeMarks : posMarks * 0.25;
-
-      if (hasValidAnswer && qStatus !== "marked") {
-        sectionBuckets[secId].answered += 1;
-        const expectedIdx = q.correctAnswer !== undefined ? q.correctAnswer : q.correct;
-        let isCorrect = false;
-        if (typeof studentAnswer === 'number' && typeof expectedIdx === 'number') {
-          isCorrect = studentAnswer === expectedIdx;
-        } else if (typeof studentAnswer === 'string' && q.blankAnswer) {
-          isCorrect = studentAnswer.trim().toLowerCase() === String(q.blankAnswer).trim().toLowerCase();
-        }
-        if (isCorrect) {
-          correctCount++;
-          rawScore += posMarks;
-          sectionBuckets[secId].correct += 1;
-          sectionBuckets[secId].score += posMarks;
-        } else {
-          wrongCount++;
-          rawScore -= negMarks;
-          sectionBuckets[secId].wrong += 1;
-          sectionBuckets[secId].score -= negMarks;
-        }
-      } else {
-        sectionBuckets[secId].unattempted += 1;
-      }
-    });
-
-    const sectionResults = Object.values(sectionBuckets).map((s) => ({
-      ...s,
-      score: parseFloat(Math.max(0, s.score).toFixed(2)),
-    }));
-    const attemptedCount = correctCount + wrongCount;
-    const unattempted = Math.max(0, questions.length - attemptedCount);
-    const score = Math.max(0, parseFloat(rawScore.toFixed(2)));
-    const totalMarks = test.totalMarks || (questions.length * defaultPosMarks) || 100;
-    const accuracy = attemptedCount > 0 ? Math.round((correctCount / attemptedCount) * 100) : 0;
-    const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
-
-    const user = db.getUserById(studentId) || db.getUserByEmail(studentId);
-
-    const resultData = {
-      id: `attempt_${Date.now()}`,
-      studentId,
-      rollNo: user?.rollNo || user?.id || (studentId.startsWith('std_') ? studentId : `GPA-${studentId.slice(0, 6)}`),
-      name: user?.name || (studentId.includes('@') ? studentId.split('@')[0] : studentId),
-      email: user?.email || (studentId.includes('@') ? studentId : ''),
-      candidateName: user?.name || (studentId.includes('@') ? studentId.split('@')[0] : studentId),
-      candidateEmail: user?.email || (studentId.includes('@') ? studentId : ''),
-      branch: user?.branch || user?.targetExam || "Aptitude & Reasoning",
-      testId: test.id,
-      testTitle: test.title,
-      subject: test.subject,
-      totalQuestions: questions.length,
-      answeredCount: attemptedCount,
-      correctCount,
-      wrongCount,
-      unattempted,
-      score,
-      totalScore: score,
-      marks: score,
-      totalMarks,
-      accuracy,
-      percentage,
-      sectionResults,
-      timeSpent,
-      violations: violationsCount,
-      warnings: violationsCount,
-      takeovers: violationTerminated ? 1 : 0,
-      longAbsences: Number(longAbsences) || 0,
-      leftToGrade: 0,
-      terminated: violationTerminated,
-      selectedAnswers,
-      answers: selectedAnswers,
-      questionStatus,
-      submittedAt: new Date().toISOString()
-    };
-
-    // Record attempt persistently and clear active exam session
-    db.recordAttempt(resultData);
-    db.clearExamSession(test.id, studentId);
-    recordAuditLog({
-      action: 'MOCK_TEST_SUBMITTED',
-      actorId: user?.id || studentId,
-      actorRole: user?.role || 'student',
-      targetId: test.id,
-      details: `Score ${score}/${totalMarks} (${correctCount}/${questions.length} correct, ${violationsCount} warnings)`,
-      status: violationTerminated ? 'terminated' : 'success',
-    });
-
-    const isReleased = test.resultsReleased === true;
-    const isStaff = req.authUser?.role === 'teacher' || req.authUser?.role === 'admin';
-    const responsePayload = !isReleased && !isStaff
-      ? {
-          id: resultData.id,
-          testId: resultData.testId,
-          testTitle: resultData.testTitle,
-          totalQuestions: resultData.totalQuestions,
-          answeredCount: resultData.answeredCount,
-          totalMarks: resultData.totalMarks,
-          timeSpent: resultData.timeSpent,
-          violations: resultData.violations,
-          terminated: resultData.terminated,
-          violationTerminated: resultData.terminated,
-          submittedAt: resultData.submittedAt,
-          resultsReleased: false,
-          pendingRelease: true,
-        }
-      : {
-          ...resultData,
-          resultsReleased: isReleased,
-          pendingRelease: !isReleased,
-        };
-
-    return res.status(200).json({
-      success: true,
-      message: isReleased || isStaff
-        ? "Test submitted and evaluated successfully"
-        : "Test submitted! Results will be visible after Faculty or Admin review.",
-      data: responsePayload
-    });
+    const resultData = gradeAttempt(test, session, req.body);
+    return sendSubmitted(req, res, test, resultData);
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -343,9 +327,13 @@ export const submitMockTest = (req, res) => {
 export const getMockTestResult = (req, res) => {
   try {
     const { id } = req.params;
-    const studentId = req.query.studentId || req.authUser?.email || req.authUser?.id;
-    const attempt = db.getAttemptByTest(id, studentId);
     const test = db.getMockTestById(id);
+    const testId = test?.id || id;
+    // Students can only ever read their own result; staff may ask for anyone's
+    if (isStaffUser(req.authUser) && test && refusedAsOther(req, res, test)) return undefined;
+    const attempt = isStaffUser(req.authUser) && req.query.studentId
+      ? db.getAttemptByTest(testId, req.query.studentId)
+      : findOwnAttempt(testId, req.authUser);
 
     if (!attempt) {
       return res.json({ success: true, data: null });
@@ -369,6 +357,7 @@ export const getMockTestResult = (req, res) => {
           terminated: attempt.terminated || false,
           violationTerminated: attempt.terminated || false,
           submittedAt: attempt.submittedAt,
+          lateSubmission: attempt.lateSubmission || false,
           resultsReleased: false,
           pendingRelease: true,
         },
@@ -399,7 +388,16 @@ export const createMockTest = (req, res) => {
       return res.status(400).json({ success: false, message: "Test title and questions are required" });
     }
 
-    const testId = payload.id || `test_${Date.now()}`;
+    const { courseId, error } = courseForMaterial(req.authUser, payload.courseId);
+    if (error) return res.status(400).json({ success: false, message: error });
+
+    const maxWarnings = Number(payload.maxWarnings ?? DEFAULT_MAX_WARNINGS);
+    if (!isValidMaxWarnings(maxWarnings)) {
+      return res.status(400).json({ success: false, message: `Warnings allowed must be a whole number from 1 to ${HIGHEST_MAX_WARNINGS}.` });
+    }
+
+    // A reused id would hide one test behind the other
+    const testId = payload.id && !db.getMockTestById(payload.id) ? payload.id : `test_${Date.now()}`;
     const testCode = payload.testCode || `GPA-TEST-${String((db.getMockTests()?.length || 0) + 1).padStart(3, '0')}`;
     const slug = payload.slug || payload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const holdResults = payload.holdResults !== undefined ? Boolean(payload.holdResults) : true;
@@ -431,7 +429,8 @@ export const createMockTest = (req, res) => {
       ],
       questions: payload.questions,
       batch: payload.batch || "All Students",
-      createdBy: req.authUser?.id || payload.createdBy || "tch_1",
+      courseId,
+      createdBy: req.authUser.id,
       createdByName: staffUser?.name || req.authUser?.email || "Faculty Member",
       createdByEmail: staffUser?.email || req.authUser?.email || "",
       submissions: 0,
@@ -448,7 +447,7 @@ export const createMockTest = (req, res) => {
       holdResults,
       resultsReleased,
       maxAttempts: payload.maxAttempts !== undefined ? Number(payload.maxAttempts) : 1,
-      warningAction: payload.warningAction || "Submit automatically after 3 warnings"
+      maxWarnings
     };
 
     const saved = db.addMockTest(newTest);
@@ -475,6 +474,7 @@ export const toggleResultsRelease = (req, res) => {
       return res.status(404).json({ success: false, message: "Mock test not found" });
     }
 
+    if (refusedAsOther(req, res, test)) return undefined;
     // Enforce Admin permission gate for Teachers
     if (req.authUser?.role !== 'admin') {
       const { teacherCanReleaseResults } = db.getExamSettings();
@@ -512,6 +512,7 @@ export const toggleResultsRelease = (req, res) => {
         message: `Your evaluated scorecard, section-wise marks, and official solution keys for "${test.title}" are now live.`,
         category: "exams",
         targetAudience: "students",
+        courseId: test.courseId,
         senderRole: req.authUser?.role || "admin",
         senderName: req.authUser?.name || "GPA Examination Cell",
         priority: "high",
@@ -542,6 +543,7 @@ export const getTestParticipants = (req, res) => {
       return res.status(404).json({ success: false, message: "Mock test not found" });
     }
 
+    if (refusedAsOther(req, res, test)) return undefined;
     const attempts = db.getAttemptsByTest(test.id);
     const telemetry = attempts.map(formatParticipantTelemetry);
 
@@ -582,8 +584,12 @@ export const deleteTestAttempt = (req, res) => {
 export const getStudentHistory = (req, res) => {
   try {
     const { studentId } = req.params;
-    const isStaff = req.authUser?.role === 'teacher' || req.authUser?.role === 'admin';
-    const history = db.getAttempts(studentId).map((a) => {
+    const isStaff = isStaffUser(req.authUser);
+    const ownIds = [req.authUser.id, req.authUser.email].map((v) => String(v || '').toLowerCase());
+    if (!isStaff && !ownIds.includes(String(studentId).toLowerCase())) {
+      return res.status(403).json({ success: false, message: 'You can only view your own test history.' });
+    }
+    const history = db.getAttempts(studentId).filter((a) => !isStaff || canManageMaterial(req.authUser, db.getMockTestById(a.testId))).map((a) => {
       const test = db.getMockTestById(a.testId);
       const isReleased = test?.resultsReleased === true;
       if (!isReleased && !isStaff) {

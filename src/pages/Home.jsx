@@ -1,5 +1,6 @@
 "use client";
 
+import BrandName from "@/components/BrandName";
 import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import LazySection from "@/components/LazySection";
@@ -129,13 +130,13 @@ export default function HomePage() {
                 </h1>
 
                 <p className="text-sm sm:text-base lg:text-[17px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg mx-auto lg:mx-0 mb-7">
-                  Expert guidance, structured courses and real exam practice to help you achieve your career goals with Gyan Prapti Academy.
+                  Expert guidance, structured courses and real exam practice to help you achieve your career goals with <BrandName className="font-semibold" />.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 mb-7">
                   <Link
                     href="/courses"
-                    className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold text-sm shadow-lg shadow-red-900/20 transition-all"
+                    className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold text-sm shadow-lg shadow-slate-900/15 transition-all"
                   >
                     <span>Explore Courses</span>
                     <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
@@ -177,17 +178,16 @@ export default function HomePage() {
               >
                 <div className="relative rounded-[28px] overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-900/10 bg-slate-100 dark:bg-slate-900">
                   <img
-                    src="/images/hero-campus.png"
-                    alt="Students preparing together at Gyan Prapti Academy"
-                    className="w-full aspect-[16/10] object-cover"
+                    src="/images/hero-library.webp"
+                    alt="Four students studying together at a library table"
+                    className="w-full aspect-[16/9] object-cover"
+                    fetchPriority="high"
                   />
-                  {/* Subtle Navy & Crimson Corner Accent */}
-                  <div className="absolute bottom-0 right-0 w-24 h-24 bg-gradient-to-tl from-[#991b1b]/80 via-[#072167]/60 to-transparent pointer-events-none" />
                 </div>
 
-                {/* Top-Right Floating Trust Pill */}
-                <div className="hidden sm:inline-flex items-center gap-2 absolute top-4 right-4 px-4 py-2 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-md text-xs font-bold text-slate-800 dark:text-slate-100">
-                  <Award size={14} className="text-[#991b1b]" />
+                {/* Trust pill sits on the top edge so it does not cover the photo */}
+                <div className="hidden sm:inline-flex items-center gap-2 absolute -top-5 right-6 px-4 py-2 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-md text-xs font-bold text-slate-800 dark:text-slate-100">
+                  <Award size={14} className="text-[#991b1b] dark:text-red-400" />
                   <span>India&apos;s Trusted Learning Platform</span>
                 </div>
               </motion.div>
@@ -197,6 +197,7 @@ export default function HomePage() {
             {/* FLOATING HORIZONTAL FEATURE HIGHLIGHT STRIP */}
             {/* ============================================================== */}
             <div className="mt-10 sm:mt-14 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-900/5 px-6 py-5">
+              <h2 className="sr-only">What you get with GPA</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
                 {features.map((feature, idx) => (
                   <Link
@@ -275,8 +276,8 @@ export default function HomePage() {
                 <div className="lg:col-span-3">
                   <div className="rounded-2xl overflow-hidden border border-white/15 shadow-xl">
                     <img
-                      src="/images/faculty-mentorship.jpg"
-                      alt="Faculty mentoring students at Gyan Prapti Academy"
+                      src="/images/faculty-mentorship.webp"
+                      alt="A teacher checking students' written work in a classroom"
                       className="w-full aspect-[16/10] object-cover"
                       loading="lazy"
                     />
@@ -299,16 +300,6 @@ export default function HomePage() {
         {/* ============================================================== */}
         <LazySection minHeight="480px">
           <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-[#07162c] text-white relative overflow-hidden">
-            {/* Subtle Background Classroom Photography */}
-            <div className="absolute inset-0 opacity-12 pointer-events-none">
-              <img
-                src="/images/hero-campus.png"
-                alt=""
-                className="w-full h-full object-cover"
-                loading="lazy"
-              />
-            </div>
-            <div className="absolute inset-0 bg-gradient-to-r from-[#07162c] via-[#07162c]/92 to-[#07162c]/85 pointer-events-none" />
             {/* Crimson Bottom Accent Bar */}
             <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#991b1b] via-[#dc2626] to-[#072167] pointer-events-none" />
 
@@ -371,8 +362,8 @@ export default function HomePage() {
                       <div className="flex items-center gap-2">
                         <img src="/gpa-logo-clean.png" alt="GPA" className="w-7 h-7 rounded-full bg-white p-0.5 object-contain" />
                         <div className="leading-none">
-                          <div className="text-xs font-black tracking-tight">GPA</div>
-                          <div className="text-[9px] text-slate-300">Gyan Prapti Academy</div>
+                          <div className="text-xs font-black tracking-tight"><BrandName short /></div>
+                          <div className="text-[11px]"><BrandName /></div>
                         </div>
                       </div>
                       <span className="text-xs font-bold text-slate-100">UPSC Prelims Mock Test</span>
@@ -534,7 +525,7 @@ export default function HomePage() {
 
                   <p className="text-slate-300 max-w-xl text-sm sm:text-base leading-relaxed">
                     Create your student account to access curated courses, downloadable study materials, and timed CBT mock tests from{" "}
-                    <span className="font-semibold text-white">Gyan Prapti Academy</span>.
+                    <BrandName className="font-semibold" />.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -559,7 +550,7 @@ export default function HomePage() {
 
                 <div className="lg:col-span-5 h-full min-h-[260px] lg:min-h-[380px]">
                   <img
-                    src="/images/study-focus.jpg"
+                    src="/images/study-focus.webp"
                     alt="Focused study workspace with notebooks and laptop"
                     className="w-full h-full object-cover"
                     loading="lazy"
@@ -596,8 +587,8 @@ export default function HomePage() {
                     <Play size={13} className="fill-white" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white"><span className="text-[#1d4ed8]">Gyan</span> <span className="text-[#b91c1c]">Prapti Academy</span> Orientation</h3>
-                    <p className="text-[10px] text-slate-400">Official YouTube Video Channel</p>
+                    <h3 className="text-sm font-bold text-white"><BrandName /> Orientation</h3>
+                    <p className="text-[11px] text-slate-400">Official YouTube Video Channel</p>
                   </div>
                 </div>
                 <button

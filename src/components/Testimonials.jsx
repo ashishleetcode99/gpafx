@@ -1,27 +1,25 @@
+import { useEffect, useState } from "react";
 import TestimonialCard from "@/components/TestimonialCard";
-import { testimonials } from "@/data/mock-data";
+import { fetchTestimonials } from "@/api/apiClient";
 
+/** Student reviews the admin keeps in the dashboard. Hidden while there are none. */
 export default function Testimonials() {
-  const cardsData = [
-    {
-      ...testimonials[0],
-      category: "csat",
-      avatar: "/testi-avatar-neha.png",
-      graphic3d: "/testi-graphic-upsc.png",
-    },
-    {
-      ...testimonials[1],
-      category: "placement",
-      avatar: "/testi-avatar-vikram.png",
-      graphic3d: "/testi-graphic-upsc.png",
-    },
-    {
-      ...testimonials[2],
-      category: "bank",
-      avatar: "/testi-avatar-ananya.png",
-      graphic3d: "/testi-graphic-bank.png",
-    },
-  ];
+  const [testimonials, setTestimonials] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchTestimonials().then(
+      (list) => { if (active) setTestimonials(list); },
+      (err) => {
+        console.error("Homepage testimonials could not be loaded:", err);
+        if (active) setFailed(true);
+      },
+    );
+    return () => { active = false; };
+  }, []);
+
+  if (testimonials?.length === 0) return null;
 
   return (
     <section className="py-24 px-4 sm:px-6 lg:px-8 bg-[#faf7f2] dark:bg-slate-950/80 transition-colors duration-200 relative overflow-hidden">
@@ -55,19 +53,29 @@ export default function Testimonials() {
           </p>
         </div>
 
-        {/* 3 Feedback Cards Grid matching Image 1 */}
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 items-stretch">
-          {cardsData.map((testimonial) => (
-            <TestimonialCard key={testimonial.name} {...testimonial} />
+        {!testimonials && (
+          <p role="status" className="py-10 text-center text-sm text-slate-600 dark:text-slate-300">
+            {failed ? "Student reviews could not be loaded. Please refresh the page." : "Loading reviews..."}
+          </p>
+        )}
+
+        {/* Three cards a row; one or two sit in the centre */}
+        <div className="flex flex-wrap justify-center gap-6">
+          {testimonials?.map((testimonial) => (
+            <div key={testimonial.id} className="w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]">
+              <TestimonialCard {...testimonial} />
+            </div>
           ))}
         </div>
 
         {/* Subtle Enterprise Pagination Dots */}
-        <div className="mt-10 flex items-center justify-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" />
-          <span className="w-6 h-2 rounded-full bg-[#07162c] dark:bg-white" />
-          <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" />
-        </div>
+        {testimonials?.length > 2 && (
+          <div className="mt-10 flex items-center justify-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" />
+            <span className="w-6 h-2 rounded-full bg-[#07162c] dark:bg-white" />
+            <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700" />
+          </div>
+        )}
       </div>
     </section>
   );

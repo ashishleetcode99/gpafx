@@ -2,9 +2,16 @@ import { db } from '../data/dbStore.js';
 
 export const submitContact = async (req, res) => {
   try {
-    const { name, email, message, phone } = req.body;
+    const field = (key, max) => String(req.body?.[key] ?? '').trim().slice(0, max);
+    const name = field('name', 100);
+    const email = field('email', 200);
+    const phone = field('phone', 20);
+    const message = field('message', 5000);
     if (!name || !email || !message) {
       return res.status(400).json({ success: false, message: "Name, email, and message are required" });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address" });
     }
 
     const recorded = await db.addContactMessage({ name, email, message, phone });
@@ -14,7 +21,8 @@ export const submitContact = async (req, res) => {
       data: recorded
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    console.error('Contact message was not saved:', err.message);
+    return res.status(503).json({ success: false, message: "Your message could not be saved. Please try again in a moment." });
   }
 };
 

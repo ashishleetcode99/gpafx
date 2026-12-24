@@ -1,7 +1,8 @@
 "use client";
+import { BrandText } from "@/components/BrandName";
 import TiltCard from "./TiltCard";
 import { FileText, Video, Headphones, Link as LinkIcon, ExternalLink, Download, Play } from "lucide-react";
-export default function NotesCard({ title, type = "PDF", format, subject, description, downloadLink, fileUrl, url, youtubeUrl, sharedBy = { name: "Dr. Rajesh Kumar", initial: "R", avatarBg: "bg-red-500" }, onPlayVideo }) {
+export default function NotesCard({ title, type = "PDF", format, subject, description, downloadLink, fileUrl, url, youtubeUrl, sharedBy = { name: "Gyan Prapti Academy", initial: "G", avatarBg: "bg-red-500" }, onPlayVideo }) {
     const link = downloadLink || fileUrl || "/study-materials";
     const itemType = (type || format || "PDF").toUpperCase();
     const getTypeIcon = () => {
@@ -11,7 +12,7 @@ export default function NotesCard({ title, type = "PDF", format, subject, descri
             case "AUDIO": return <Headphones size={20} className="text-purple-500"/>;
             case "DOC": return <FileText size={20} className="text-blue-600"/>;
             case "LINK": return <LinkIcon size={20} className="text-emerald-500"/>;
-            default: return <FileText size={20} className="text-slate-500"/>;
+            default: return <FileText size={20} className="text-slate-500 dark:text-slate-400"/>;
         }
     };
     const getTypeBadge = () => {
@@ -37,8 +38,8 @@ export default function NotesCard({ title, type = "PDF", format, subject, descri
             </span>
           </div>
 
-          <h4 className="text-xl font-bold text-slate-900 dark:text-white mb-3 line-clamp-2 leading-snug">{title}</h4>
-          <p className="text-xs md:text-sm text-slate-600 dark:text-slate-400 mb-6 flex-grow leading-relaxed font-medium line-clamp-3">{description}</p>
+          <h4 className="text-xl font-bold text-slate-900 dark:text-white mb-3 line-clamp-2 leading-snug"><BrandText text={title} /></h4>
+          <p className="text-xs md:text-sm text-slate-600 dark:text-slate-400 mb-6 flex-grow leading-relaxed font-medium line-clamp-3"><BrandText text={description} /></p>
         </div>
 
         {/* Bottom Row: Shared By + Action Button */}
@@ -48,8 +49,8 @@ export default function NotesCard({ title, type = "PDF", format, subject, descri
               {sharedBy.initial || "R"}
             </div>
             <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500">SHARED BY</div>
-              <div className="text-xs font-bold text-slate-900 dark:text-slate-200">{sharedBy.name}</div>
+              <div className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">SHARED BY</div>
+              <div className="text-xs font-bold text-slate-900 dark:text-slate-200"><BrandText text={sharedBy.name} /></div>
             </div>
           </div>
 

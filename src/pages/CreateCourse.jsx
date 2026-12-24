@@ -1,117 +1,125 @@
-import React, { useState } from "react";
-import { BookOpen, CheckCircle2, PlusCircle } from "lucide-react";
-import { ExamCategory, CourseLevel } from "@/utils/types";
-import { createCourseApi } from "@/api/apiClient";
-import { getFeaturedCourses, setFeaturedCourses } from "@/utils/content-store";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import CourseForm from "@/components/CourseForm";
+import { createCourseApi, fetchAllUsersAdmin, fetchCourses, saveCourseLectures } from "@/api/apiClient";
+import { isFullCourse } from "@/utils/courses";
+import { CARD, ERROR_TEXT, INPUT, LABEL, SUCCESS_TEXT } from "@/utils/formStyles";
+
 export default function CreateCoursePage() {
-    const [title, setTitle] = useState("");
-    const [category, setCategory] = useState(ExamCategory.BANKING);
-    const [level, setLevel] = useState(CourseLevel.BEGINNER);
-    const [price, setPrice] = useState("");
-    const [duration, setDuration] = useState("");
-    const [description, setDescription] = useState("");
-    const [success, setSuccess] = useState(false);
-    const [error, setError] = useState("");
-    const [saving, setSaving] = useState(false);
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (!title || !price || !duration)
-            return;
-        setError("");
-        setSaving(true);
-        const newCourse = {
-            slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
-            title,
-            category,
-            level,
-            price: parseInt(price) * 100,
-            originalPrice: parseInt(price) * 200,
-            duration,
-            description: description || `${title} - Comprehensive GPA syllabus course series.`,
-            rating: 5.0,
-            totalRatings: 1,
-            lessons: 8,
-            isPublished: true,
-            highlights: ["Structured video syllabus", "Formula breakdown & notes", "120-minute CBT mocks included"],
-        };
-        try {
-            const saved = await createCourseApi(newCourse);
-            const existing = getFeaturedCourses();
-            setFeaturedCourses([saved || newCourse, ...existing]);
-            setSuccess(true);
-            setTitle("");
-            setPrice("");
-            setDuration("");
-            setDescription("");
-            setTimeout(() => setSuccess(false), 4000);
-        } catch (err) {
-            setError(err?.message || "Failed to save course to database.");
-        } finally {
-            setSaving(false);
+  const [teachers, setTeachers] = useState([]);
+  const [courses, setCourses] = useState([]);
+  // The course whose details fill the form, or "" for an empty form
+  const [templateId, setTemplateId] = useState(useSearchParams().get("from") || "");
+  const [copyLectures, setCopyLectures] = useState(true);
+  const [lecturesError, setLecturesError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [courseType, setCourseType] = useState("TEACHER");
+  const [instructorId, setInstructorId] = useState("");
+  const [saved, setSaved] = useState(null);
+  const resultRef = useRef(null);
+  const hasFullCourse = courses.some(isFullCourse);
+  const templates = courses.filter((c) => !isFullCourse(c));
+  const template = templates.find((c) => c.id === templateId);
+  const lectures = template?.videos || [];
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchAllUsersAdmin(), fetchCourses()]).then(
+      ([users, list]) => {
+        if (!active) return;
+        if (!users) {
+          setLoadError("Teachers could not be loaded. Refresh the page and try again.");
+          return;
         }
-    };
-    return (<div className="max-w-3xl mx-auto space-y-6 pb-12">
+        setTeachers(users.filter((u) => u.role === "teacher"));
+        setCourses(list);
+        setInstructorId(list.find((c) => c.id === templateId)?.instructorId || "");
+      },
+      (err) => { if (active) setLoadError(err.message); },
+    );
+    return () => { active = false; };
+  }, []);
+
+  // The form is long, so bring the result into view after saving
+  useEffect(() => { if (saved) resultRef.current?.scrollIntoView({ block: "center" }); }, [saved]);
+
+  const chooseTemplate = (id) => {
+    setTemplateId(id);
+    setCopyLectures(true);
+    setCourseType("TEACHER");
+    setInstructorId(templates.find((c) => c.id === id)?.instructorId || "");
+  };
+
+  const create = async (fields) => {
+    let course = await createCourseApi({ ...fields, courseType, instructorId });
+    setLecturesError("");
+    if (courseType === "TEACHER" && copyLectures && lectures.length > 0) {
+      try {
+        course = { ...course, videos: await saveCourseLectures(course.id, lectures) };
+      } catch (err) {
+        // The course itself is saved, so sending the form again would make a second one
+        setLecturesError(`The course was added, but its lectures were not copied: ${err.message}`);
+      }
+    }
+    setCourses((prev) => [course, ...prev]);
+    setSaved(course);
+    setCourseType("TEACHER");
+    setTemplateId("");
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6 pb-12">
       <div>
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-          <BookOpen size={14}/> Course Catalogue
+        <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">Create a new course</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">A course you create goes on the website at once.</p>
+      </div>
+      <p ref={resultRef} role="status" className={saved ? SUCCESS_TEXT : "sr-only"}>
+        {saved && <>"{saved.title}" is on the website. <Link href="/dashboard/admin/manage-courses" className="underline">{isFullCourse(saved) || saved.videos?.length ? "See all courses" : "Add its lectures"}</Link></>}
+      </p>
+      {loadError && <p role="alert" className={ERROR_TEXT}>{loadError}</p>}
+      {lecturesError && <p role="alert" className={ERROR_TEXT}>{lecturesError}</p>}
+      <div className={CARD}>
+        <div className="mb-6 pb-6 border-b border-slate-200 dark:border-slate-800">
+          <label htmlFor="course-template" className={LABEL}>Start from an existing course</label>
+          <select id="course-template" value={template ? templateId : ""} onChange={(e) => chooseTemplate(e.target.value)} className={INPUT}>
+            <option value="">Empty form</option>
+            {templates.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+          </select>
+          {template && (
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Its details are filled in below. Change what you want and choose a photo for the new course. The old course stays as it is.</p>
+          )}
+          {lectures.length > 0 && courseType === "TEACHER" && (
+            <label className="mt-1 flex items-center gap-2 min-h-11 text-sm text-slate-800 dark:text-slate-200">
+              <input type="checkbox" className="w-4 h-4" checked={copyLectures} onChange={(e) => setCopyLectures(e.target.checked)} />
+              Copy its lectures too ({lectures.length})
+            </label>
+          )}
         </div>
-        <h1 className="mt-1 text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">
-          Create a New Course
-        </h1>
-        <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Publish a new course bundle for GPA aspirants to discover and enrol in.
-        </p>
-      </div>
-
-      <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 md:p-8 shadow-xl shadow-slate-100 dark:shadow-black/30">
-        {success && (<div className="mb-5 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-500/20 flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400"/> Course saved to database. It will appear in Manage Courses &amp; Public Courses.
-          </div>)}
-        {error && (<div className="mb-5 p-3 rounded-2xl bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 text-xs font-bold border border-red-200 dark:border-red-500/20">
-            {error}
-          </div>)}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Course Title</label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="e.g. RRB NTPC Complete Success Path" className="mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 focus:bg-white dark:focus:bg-slate-900 transition"/>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+        {/* The key refills the form when another template is chosen and empties it after a course is saved */}
+        <CourseForm key={`${saved?.id}-${template?.id}`} course={template && { ...template, thumbnailUrl: "" }} submitLabel="Create course" onSubmit={create}>
+          <fieldset>
+            <legend className={LABEL}>Course type</legend>
+            <label className="flex items-center gap-2 min-h-11 text-sm text-slate-800 dark:text-slate-200">
+              <input type="radio" name="course-type" className="w-4 h-4" checked={courseType === "TEACHER"} onChange={() => setCourseType("TEACHER")} />
+              One teacher's course
+            </label>
+            <label className="flex items-center gap-2 min-h-11 text-sm text-slate-800 dark:text-slate-200">
+              <input type="radio" name="course-type" className="w-4 h-4" disabled={hasFullCourse} checked={courseType === "FULL"} onChange={() => setCourseType("FULL")} />
+              Full course: opens every teacher's courses, new ones too{hasFullCourse && " (you already have one)"}
+            </label>
+          </fieldset>
+          {courseType === "TEACHER" && (
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-xs text-slate-900 dark:text-white outline-none font-medium">
-                {Object.values(ExamCategory).map((c) => (<option key={c} value={c}>{c}</option>))}
+              <label htmlFor="course-teacher" className={LABEL}>Teacher</label>
+              <select id="course-teacher" required value={instructorId} onChange={(e) => setInstructorId(e.target.value)} className={INPUT}>
+                <option value="">Choose a teacher</option>
+                {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Level</label>
-              <select value={level} onChange={(e) => setLevel(e.target.value)} className="mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-xs text-slate-900 dark:text-white outline-none font-medium">
-                {Object.values(CourseLevel).map((l) => (<option key={l} value={l}>{l}</option>))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Price (₹)</label>
-              <input type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} required placeholder="999" className="mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"/>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Duration</label>
-              <input type="text" value={duration} onChange={(e) => setDuration(e.target.value)} required placeholder="e.g. 8 Weeks (32 Lectures)" className="mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 transition"/>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Short Description</label>
-            <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Write a brief course description covering syllabus and outcomes." className="mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-xs text-slate-900 dark:text-white outline-none focus:border-red-500 focus:bg-white dark:focus:bg-slate-900 transition resize-none"/>
-          </div>
-
-          <button type="submit" className="mt-2 w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-700 hover:to-rose-600 py-3.5 px-5 text-xs font-bold text-white transition hover:scale-[1.02] shadow-lg shadow-red-500/20">
-            <PlusCircle size={14}/> Save Course
-          </button>
-        </form>
+          )}
+        </CourseForm>
       </div>
-    </div>);
+    </div>
+  );
 }

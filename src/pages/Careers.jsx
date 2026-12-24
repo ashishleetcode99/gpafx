@@ -1,9 +1,11 @@
 "use client";
 
+import BrandName from "@/components/BrandName";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { sendJobApplication } from "@/api/apiClient";
 import { RefreshCw, CheckCircle2, AlertCircle, Upload, Briefcase, GraduationCap, Laptop, TrendingUp, ShieldCheck } from "lucide-react";
 
 const DEPARTMENTS = [
@@ -33,6 +35,15 @@ const CAMPUSES = [
   "Remote / Pan India",
 ];
 
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Your resume could not be read. Please choose the file again."));
+    reader.readAsDataURL(file);
+  });
+}
+
 function generateCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let out = "";
@@ -53,6 +64,7 @@ export default function CareersPage() {
   const [enteredCode, setEnteredCode] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const handleResumeChange = (e) => {
     const file = e.target.files?.[0];
@@ -60,6 +72,7 @@ export default function CareersPage() {
       setResumeFile(null);
       return;
     }
+    setSubmitted(false);
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setError("Upload Resume: PDF format only.");
       e.target.value = "";
@@ -76,8 +89,9 @@ export default function CareersPage() {
     setResumeFile(file);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (sending) return;
     setError("");
     setSubmitted(false);
 
@@ -113,6 +127,23 @@ export default function CareersPage() {
       return;
     }
 
+    setSending(true);
+    try {
+      await sendJobApplication({
+        name: trimmedName,
+        department,
+        designation,
+        campus,
+        mobile: mobile.trim(),
+        resume: await readAsDataUrl(resumeFile),
+      });
+    } catch (err) {
+      setError(err.message);
+      return;
+    } finally {
+      setSending(false);
+    }
+
     setSubmitted(true);
     setName("");
     setDepartment("");
@@ -136,7 +167,7 @@ export default function CareersPage() {
       {/* Top Banner matching reference (with clearance for fixed Navbar) */}
       <section className="relative pt-32 pb-14 sm:pt-36 sm:pb-16 w-full overflow-hidden bg-[#07162c] flex items-center justify-center">
         <img
-          src="/images/hero-campus.png"
+          src="/images/hero-campus.webp"
           alt="Careers at Gyan Prapti Academy"
           className="absolute inset-0 w-full h-full object-cover opacity-25"
         />
@@ -154,7 +185,7 @@ export default function CareersPage() {
             CAREERS AT GPA
           </h1>
           <p className="mt-3 text-xs sm:text-sm md:text-base text-slate-200 font-medium leading-relaxed">
-            Join Gyan Prapti Academy &mdash; Empower learners across UPSC CSAT, Placement Preparation, Defence &amp; Banking Exams.
+            Join <BrandName className="font-semibold" /> &mdash; Empower learners across UPSC CSAT, Placement Preparation, Defence &amp; Banking Exams.
           </p>
         </motion.div>
       </section>
@@ -172,7 +203,7 @@ export default function CareersPage() {
 
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
               <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#991b1b] dark:text-red-400">
-                Life at Gyan Prapti Academy
+                Life at <BrandName />
               </p>
               <h2 className="mt-1.5 text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 Build India&apos;s Next-Gen Exam Prep
@@ -261,19 +292,19 @@ export default function CareersPage() {
               </p>
             </div>
           {submitted && (
-            <div className="mb-6 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-start gap-3 text-emerald-800 dark:text-emerald-300 text-sm">
+            <div role="status" className="mb-6 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-start gap-3 text-emerald-800 dark:text-emerald-300 text-sm">
               <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">Application Submitted Successfully!</p>
                 <p className="text-xs mt-0.5">
-                  Thank you for applying to Gyan Prapti Academy (GPA). Our HR &amp; Academic team will review your resume and contact you shortly.
+                  Thank you for applying to <BrandName className="font-semibold" /> (GPA). Our HR &amp; Academic team will review your resume and contact you shortly.
                 </p>
               </div>
             </div>
           )}
 
           {error && (
-            <div className="mb-6 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex items-start gap-2.5 text-red-700 dark:text-red-300 text-xs font-medium">
+            <div role="alert" className="mb-6 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex items-start gap-2.5 text-red-700 dark:text-red-300 text-xs font-medium">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -282,10 +313,10 @@ export default function CareersPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Name */}
             <div>
-              <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label htmlFor="careers-field-1" className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                 Name (Special characters are not allowed)
               </label>
-              <input
+              <input id="careers-field-1"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value.replace(/[^A-Za-z\s]/g, ""))}
@@ -297,10 +328,10 @@ export default function CareersPage() {
 
             {/* Department */}
             <div>
-              <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label htmlFor="careers-field-2" className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                 Department
               </label>
-              <select
+              <select id="careers-field-2"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
                 required
@@ -317,10 +348,10 @@ export default function CareersPage() {
 
             {/* Designation */}
             <div>
-              <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label htmlFor="careers-field-3" className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                 Designation
               </label>
-              <select
+              <select id="careers-field-3"
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
                 required
@@ -337,10 +368,10 @@ export default function CareersPage() {
 
             {/* Campus */}
             <div>
-              <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label htmlFor="careers-field-4" className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                 Campus
               </label>
-              <select
+              <select id="careers-field-4"
                 value={campus}
                 onChange={(e) => setCampus(e.target.value)}
                 required
@@ -357,10 +388,10 @@ export default function CareersPage() {
 
             {/* Mobile Number */}
             <div>
-              <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label htmlFor="careers-field-5" className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                 Mobile Number (Special characters are not allowed)
               </label>
-              <input
+              <input id="careers-field-5"
                 type="tel"
                 inputMode="numeric"
                 maxLength={10}
@@ -415,7 +446,7 @@ export default function CareersPage() {
                   <RefreshCw className="w-4 h-4" />
                 </button>
               </div>
-              <input
+              <input aria-label="Enter the code above"
                 type="text"
                 value={enteredCode}
                 onChange={(e) => setEnteredCode(e.target.value.toUpperCase())}
@@ -429,9 +460,10 @@ export default function CareersPage() {
             <div className="pt-2 flex justify-center">
               <button
                 type="submit"
-                className="px-10 py-2.5 rounded-lg bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold text-sm shadow-md transition"
+                disabled={sending}
+                className="px-10 py-2.5 rounded-lg bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold text-sm shadow-md transition disabled:opacity-60"
               >
-                Apply
+                {sending ? "Sending..." : "Apply"}
               </button>
             </div>
           </form>

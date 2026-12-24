@@ -4,11 +4,11 @@ import { Landmark, Briefcase, Shield, Compass, ArrowRight, Check } from "lucide-
 
 function getCategoryImage(label = "") {
   const t = String(label).toLowerCase();
-  if (t.includes("csat") || t.includes("upsc")) return "/images/course-csat.png";
-  if (t.includes("place") || t.includes("campus")) return "/images/course-placement.png";
-  if (t.includes("defen") || t.includes("nda") || t.includes("cds")) return "/images/course-defence.png";
-  if (t.includes("bank") || t.includes("sbi") || t.includes("ibps")) return "/images/course-banking.png";
-  return "/images/hero-campus.png";
+  if (t.includes("csat") || t.includes("upsc")) return "/images/course-csat.webp";
+  if (t.includes("place") || t.includes("campus")) return "/images/course-placement.webp";
+  if (t.includes("defen") || t.includes("nda") || t.includes("cds")) return "/images/course-defence.webp";
+  if (t.includes("bank") || t.includes("sbi") || t.includes("ibps")) return "/images/course-banking.webp";
+  return "/images/hero-campus.webp";
 }
 
 export default function CategoryCard({ label, description, path }) {
@@ -28,9 +28,9 @@ export default function CategoryCard({ label, description, path }) {
         icon: Compass,
         cardBg: "bg-gradient-to-b from-[#faf5ff] via-white to-[#f5edff] dark:from-[#160d22] dark:via-[#100918] dark:to-[#170e24]",
         cardBorder: "border-purple-200/70 hover:border-purple-400 dark:border-purple-900/50 dark:hover:border-purple-600",
-        cardShadow: "shadow-lg shadow-purple-900/5 hover:shadow-2xl hover:shadow-purple-600/15",
+        cardShadow: "shadow-lg shadow-slate-900/10 hover:shadow-2xl hover:shadow-slate-900/10",
         haloBg: "bg-purple-500/15 dark:bg-purple-500/20",
-        btnGradient: "bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:from-[#6d28d9] hover:to-[#5b21b6] shadow-md shadow-purple-600/25",
+        btnGradient: "bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:from-[#6d28d9] hover:to-[#5b21b6] shadow-md shadow-slate-900/10",
         imgSrc: "/cat-upsc-3d.png",
         imgAlt: "3D UPSC CSAT Prep",
         titlePrefix: "UPSC",
@@ -50,9 +50,9 @@ export default function CategoryCard({ label, description, path }) {
         icon: Briefcase,
         cardBg: "bg-gradient-to-b from-[#f5f9ff] via-white to-[#edf5ff] dark:from-[#0a1222] dark:via-[#070d18] dark:to-[#0b1424]",
         cardBorder: "border-blue-200/70 hover:border-blue-400 dark:border-blue-900/50 dark:hover:border-blue-600",
-        cardShadow: "shadow-lg shadow-blue-900/5 hover:shadow-2xl hover:shadow-blue-600/15",
+        cardShadow: "shadow-lg shadow-slate-900/10 hover:shadow-2xl hover:shadow-slate-900/10",
         haloBg: "bg-blue-500/15 dark:bg-blue-500/20",
-        btnGradient: "bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] hover:from-[#1d4ed8] hover:to-[#1e40af] shadow-md shadow-blue-600/25",
+        btnGradient: "bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] hover:from-[#1d4ed8] hover:to-[#1e40af] shadow-md shadow-slate-900/10",
         imgSrc: "/cat-ssc-3d.png",
         imgAlt: "3D Placement Preparation",
         titlePrefix: "Placement",
@@ -72,9 +72,9 @@ export default function CategoryCard({ label, description, path }) {
         icon: Shield,
         cardBg: "bg-gradient-to-b from-[#f0fdf4] via-white to-[#e8fbf0] dark:from-[#091e13] dark:via-[#06170e] dark:to-[#0a2014]",
         cardBorder: "border-emerald-200/70 hover:border-emerald-400 dark:border-emerald-900/50 dark:hover:border-emerald-600",
-        cardShadow: "shadow-lg shadow-emerald-900/5 hover:shadow-2xl hover:shadow-emerald-600/15",
+        cardShadow: "shadow-lg shadow-slate-900/15 hover:shadow-2xl hover:shadow-slate-900/15",
         haloBg: "bg-emerald-500/15 dark:bg-emerald-500/20",
-        btnGradient: "bg-gradient-to-r from-[#059669] to-[#047857] hover:from-[#047857] hover:to-[#065f46] shadow-md shadow-emerald-600/25",
+        btnGradient: "bg-gradient-to-r from-[#047857] to-[#065f46] hover:from-[#065f46] hover:to-[#064e3b] shadow-md shadow-slate-900/15",
         imgSrc: "/cat-railway-3d.png",
         imgAlt: "3D Defence Exams Prep",
         titlePrefix: "Defence",
@@ -93,9 +93,9 @@ export default function CategoryCard({ label, description, path }) {
         icon: Landmark,
         cardBg: "bg-gradient-to-b from-[#fff7f8] via-white to-[#fef0f2] dark:from-[#180d12] dark:via-[#12090e] dark:to-[#1a0a13]",
         cardBorder: "border-rose-200/70 hover:border-rose-400 dark:border-rose-900/50 dark:hover:border-rose-600",
-        cardShadow: "shadow-lg shadow-rose-900/5 hover:shadow-2xl hover:shadow-rose-600/15",
+        cardShadow: "shadow-lg shadow-slate-900/15 hover:shadow-2xl hover:shadow-slate-900/15",
         haloBg: "bg-rose-500/15 dark:bg-rose-500/20",
-        btnGradient: "bg-gradient-to-r from-[#e11d48] to-[#be123c] hover:from-[#be123c] hover:to-[#9f1239] shadow-md shadow-rose-600/25",
+        btnGradient: "bg-gradient-to-r from-[#e11d48] to-[#be123c] hover:from-[#be123c] hover:to-[#9f1239] shadow-md shadow-slate-900/15",
         imgSrc: "/cat-banking-3d.png",
         imgAlt: "3D Banking Academy",
         titlePrefix: "Banking",
@@ -127,7 +127,7 @@ export default function CategoryCard({ label, description, path }) {
             </div>
 
             <span
-              className={`inline-flex items-center px-3 py-1 rounded-full ${config.badgeBg} border ${config.badgeBorder} ${config.badgeText} text-[10px] font-extrabold uppercase tracking-wider shadow-2xs`}
+              className={`inline-flex items-center px-3 py-1 rounded-full ${config.badgeBg} border ${config.badgeBorder} ${config.badgeText} text-[11px] font-extrabold uppercase tracking-wider shadow-2xs`}
             >
               Exam Track
             </span>
@@ -138,7 +138,7 @@ export default function CategoryCard({ label, description, path }) {
             <img
               src={getCategoryImage(label)}
               alt={label}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              className="w-full h-full object-contain"
               loading="lazy"
             />
           </div>

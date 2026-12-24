@@ -32,6 +32,9 @@ const courseSchema = new mongoose.Schema({
   tests: { type: Number, default: 4 },
   instructorId: { type: String, default: 'tch_1' },
   isPublished: { type: Boolean, default: true },
+  thumbnailUrl: { type: String, default: '' },
+  courseType: { type: String, default: 'TEACHER' }, // TEACHER, or FULL for all teachers' courses together
+  approvalStatus: { type: String, default: 'APPROVED' }, // DRAFT, PENDING, APPROVED, REJECTED
   highlights: { type: [String], default: [] },
   createdAt: { type: String, default: () => new Date().toISOString() }
 }, schemaOptions);
@@ -60,7 +63,7 @@ const mockTestSchema = new mongoose.Schema({
   holdResults: { type: Boolean, default: false },
   resultsReleased: { type: Boolean, default: true },
   maxAttempts: { type: Number, default: 1 },
-  warningAction: { type: String, default: 'Submit automatically after 3 warnings' },
+  maxWarnings: { type: Number, default: 3 },
   questions: { type: Array, default: [] }
 }, schemaOptions);
 
@@ -97,6 +100,9 @@ const enrollmentSchema = new mongoose.Schema({
   studentEmail: { type: String, default: '' },
   studentPhone: { type: String, default: '' },
   courseTitle: { type: String, default: '' },
+  listPrice: { type: Number, default: 0 },
+  discount: { type: Number, default: 0 },
+  couponCode: { type: String, default: '' },
   amount: { type: Number, default: 0 },
   paymentMethod: { type: String, default: 'UPI_QR' },
   utrNumber: { type: String, default: '' },
@@ -106,8 +112,19 @@ const enrollmentSchema = new mongoose.Schema({
   notes: { type: String, default: '' }
 }, schemaOptions);
 
+const couponSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  code: { type: String, required: true, unique: true },
+  type: { type: String, enum: ['PERCENT', 'FLAT'], required: true },
+  value: { type: Number, required: true }, // percent, or paise for FLAT
+  courseIds: { type: [String], default: [] }, // empty = every course
+  expiresOn: { type: String, default: null }, // YYYY-MM-DD, last valid day in India
+  maxUses: { type: Number, default: null },
+  active: { type: Boolean, default: true }
+}, schemaOptions);
+
 const paymentSettingsSchema = new mongoose.Schema({
-  upiId: { type: String, default: 'gyanprapti@okaxis' },
+  upiId: { type: String, default: '7819868063@axl' },
   payeeName: { type: String, default: 'Gyan Prapti Academy' },
   qrImageUrl: { type: String, default: '' },
   instructions: { type: String, default: '' }
@@ -149,6 +166,25 @@ const contactMessageSchema = new mongoose.Schema({
   email: { type: String, required: true }
 }, schemaOptions);
 
+// Open exam attempts. Kept in MongoDB so a server restart cannot reset a student's clock.
+const examSessionSchema = new mongoose.Schema({
+  testId: { type: String, required: true },
+  studentId: { type: String, required: true },
+  startedAt: { type: String, required: true },
+  deadlineAt: { type: String, required: true }
+}, { ...schemaOptions, minimize: false }).index({ testId: 1, studentId: 1 }, { unique: true });
+
+// The resume is kept here, not on disk: Render wipes its disk on every deploy.
+const jobApplicationSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  name: { type: String, required: true },
+  mobile: { type: String, required: true },
+  department: { type: String, required: true },
+  designation: { type: String, required: true },
+  campus: { type: String, required: true },
+  resume: { type: Buffer, required: true }
+}, schemaOptions);
+
 const notificationSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   title: { type: String, required: true },
@@ -179,6 +215,12 @@ const questionBankItemSchema = new mongoose.Schema({
   marks: { type: Number, default: 1 },
   negativeMarks: { type: Number, default: 0.25 },
   explanation: { type: String, default: '' },
+  textHi: { type: String, default: '' },
+  optionAHi: { type: String, default: '' },
+  optionBHi: { type: String, default: '' },
+  optionCHi: { type: String, default: '' },
+  optionDHi: { type: String, default: '' },
+  explanationHi: { type: String, default: '' },
   imageUrl: { type: String, default: '' },
   source: { type: String, default: 'manual' },
   createdBy: { type: String, default: 'tch_1' },
@@ -193,6 +235,11 @@ const examSettingsSchema = new mongoose.Schema({
   teacherCanReleaseResults: { type: Boolean, default: false }
 }, schemaOptions);
 
+// One document holds the whole list, so a list the admin has emptied differs from one never saved.
+const testimonialListSchema = new mongoose.Schema({
+  items: { type: Array, default: [] }
+}, schemaOptions);
+
 export const User = mongoose.model('User', userSchema);
 export const Course = mongoose.model('Course', courseSchema);
 export const MockTest = mongoose.model('MockTest', mockTestSchema);
@@ -203,6 +250,10 @@ export const Note = mongoose.model('Note', noteSchema);
 export const MarqueeItem = mongoose.model('MarqueeItem', marqueeSchema);
 export const ExamCategory = mongoose.model('ExamCategory', examCategorySchema);
 export const ContactMessage = mongoose.model('ContactMessage', contactMessageSchema);
+export const ExamSession = mongoose.model('ExamSession', examSessionSchema);
+export const JobApplication = mongoose.model('JobApplication', jobApplicationSchema);
+export const TestimonialList = mongoose.model('TestimonialList', testimonialListSchema);
+export const Coupon = mongoose.model('Coupon', couponSchema);
 export const PaymentSettings = mongoose.model('PaymentSettings', paymentSettingsSchema);
 export const Notification = mongoose.model('Notification', notificationSchema);
 export const QuestionBankItem = mongoose.model('QuestionBankItem', questionBankItemSchema);

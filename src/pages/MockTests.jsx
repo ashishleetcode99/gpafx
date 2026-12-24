@@ -79,8 +79,8 @@ export default function MockTestsPage() {
         {/* Search & Category Filter Controls */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-10">
           <div className="relative w-full md:w-96">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" size={18} />
+            <input aria-label="Search mock tests by topic, exam, or keyword"
               type="text"
               placeholder="Search mock tests by topic, exam, or keyword..."
               value={searchQuery}
@@ -98,7 +98,7 @@ export default function MockTestsPage() {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   selectedCategory === cat
-                    ? "bg-red-600 text-white shadow-md shadow-red-600/30 scale-102"
+                    ? "bg-red-600 text-white shadow-md shadow-slate-900/15 scale-102"
                     : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-red-400"
                 }`}
               >
@@ -109,6 +109,7 @@ export default function MockTestsPage() {
         </div>
 
         {/* Mock Test Cards Grid */}
+        <h2 className="sr-only">Available mock tests</h2>
         {filteredTests.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {filteredTests.map((test) => (
@@ -138,13 +139,13 @@ export default function MockTestsPage() {
                   {/* Test Metrics */}
                   <div className="grid grid-cols-2 gap-2.5 pt-2 text-xs">
                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-400 font-medium block">Total Questions</span>
+                      <span className="text-slate-500 dark:text-slate-400 font-medium block">Total Questions</span>
                       <p className="font-extrabold text-slate-900 dark:text-white mt-0.5 text-sm">
                         {test.totalQuestions || test.questions?.length || 10} MCQs
                       </p>
                     </div>
                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-400 font-medium block">Total Marks</span>
+                      <span className="text-slate-500 dark:text-slate-400 font-medium block">Total Marks</span>
                       <p className="font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 text-sm">
                         {test.totalMarks} Marks
                       </p>
@@ -161,7 +162,7 @@ export default function MockTestsPage() {
                 <div className="pt-6 border-t border-slate-100 dark:border-slate-800 mt-6">
                   <Link
                     href={`/mock-tests/${test.id}/take`}
-                    className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-black text-xs shadow-md shadow-red-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                    className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-black text-xs shadow-md shadow-slate-900/15 hover:scale-[1.02] active:scale-[0.98] transition-all"
                   >
                     <Play size={14} className="fill-white" />
                     <span>Launch Proctored Exam</span>
@@ -173,9 +174,9 @@ export default function MockTestsPage() {
           </div>
         ) : (
           <div className="text-center py-20 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8">
-            <Award size={48} className="mx-auto text-slate-400 mb-4" />
+            <Award size={48} className="mx-auto text-slate-500 dark:text-slate-400 mb-4" />
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">No mock tests match your search</h3>
-            <p className="text-xs text-slate-500 mt-1">Try adjusting your keywords or switch to 'All' category.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Try adjusting your keywords or switch to 'All' category.</p>
           </div>
         )}
       </main>

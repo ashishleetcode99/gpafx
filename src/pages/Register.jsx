@@ -1,13 +1,15 @@
 "use client";
+import BrandName from "@/components/BrandName";
 import { useState } from "react";
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import OtpForm from "@/components/OtpForm";
 import { useAuth } from "@/context/AuthContext";
 import { ArrowRight, GraduationCap, AlertCircle, ShieldCheck, PlayCircle, FileText, BookOpen, Trophy, Zap, Headphones, Users, UserPlus } from "lucide-react";
 
 export default function RegisterPage() {
-  const { register } = useAuth();
+  const { register, verifyRegistration } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -15,6 +17,14 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Set once a code was emailed: { signupId, notice }
+  const [pending, setPending] = useState(null);
+
+  const requestCode = async () => {
+    const res = await register(name.trim(), email.trim(), password, phone.trim());
+    if (res.success) setPending({ signupId: res.data.signupId, notice: res.message });
+    return res;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,7 +44,7 @@ export default function RegisterPage() {
     }
 
     setIsSubmitting(true);
-    const res = await register(name.trim(), email.trim(), password, phone.trim());
+    const res = await requestCode();
     setIsSubmitting(false);
 
     if (!res.success) {
@@ -59,7 +69,7 @@ export default function RegisterPage() {
                   <span className="text-amber-400">Account</span>
                 </h2>
                 <p className="mt-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Join Gyan Prapti Academy to access courses, study materials and CBT mock tests.
+                  Join <BrandName className="font-semibold" /> to access courses, study materials and CBT mock tests.
                 </p>
 
                 <div className="mt-7 space-y-3.5">
@@ -100,10 +110,12 @@ export default function RegisterPage() {
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-black text-[#07162c] dark:text-white tracking-tight">
-                Create your account
+                {pending ? "Verify your email" : "Create your account"}
               </h1>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Join Gyan Prapti Academy to access courses, study materials, and CBT mock tests.
+                {pending
+                  ? "Your account will be created after you enter the code."
+                  : <>Join <BrandName className="font-semibold" /> to access courses, study materials, and CBT mock tests.</>}
               </p>
 
             {errorMsg && (
@@ -116,6 +128,18 @@ export default function RegisterPage() {
               </div>
             )}
 
+            {pending ? (
+              <div className="mt-6">
+                <OtpForm
+                  email={email.trim()}
+                  notice={pending.notice}
+                  submitLabel="Verify & Create Account"
+                  onVerify={(code) => verifyRegistration(pending.signupId, code)}
+                  onResend={requestCode}
+                  onChangeEmail={() => setPending(null)}
+                />
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div>
                 <label
@@ -217,13 +241,14 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-red-600 hover:bg-red-700 disabled:opacity-60 px-6 py-4 text-sm font-bold text-white shadow-lg shadow-red-600/25 transition mt-2"
+                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-red-600 hover:bg-red-700 disabled:opacity-60 px-6 py-4 text-sm font-bold text-white shadow-lg shadow-slate-900/15 transition mt-2"
               >
                 <ShieldCheck size={16} />
-                <span>{isSubmitting ? "Creating account..." : "Create Account"}</span>
+                <span>{isSubmitting ? "Sending code..." : "Continue"}</span>
                 <ArrowRight size={16} />
               </button>
             </form>
+            )}
 
               <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
                 Already have an account?{" "}

@@ -21,6 +21,14 @@
   color-scheme: dark;
 }
 
+/* Slightly deeper brand and text shades so small text passes WCAG AA (4.5:1) on tinted surfaces */
+@theme {
+  --color-red-600: #d10009;
+  --color-rose-600: #d3003a;
+  --color-emerald-600: #007f55;
+  --color-slate-500: #5a6980;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -64,6 +72,14 @@ img, video, iframe, canvas {
   max-width: 100%;
 }
 
+::placeholder {
+  color: var(--color-slate-500);
+  opacity: 1;
+}
+.dark ::placeholder {
+  color: var(--color-slate-400);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
@@ -72,6 +88,7 @@ img, video, iframe, canvas {
 }
 
 h1, h2, h3, h4 {
+  text-wrap: balance;
   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   letter-spacing: -0.025em;
 }
@@ -118,4 +135,13 @@ nextjs-portal,
 [data-nextjs-toast] {
   display: none !important;
   visibility: hidden !important;
+}
+
+/* Comfortable tap area for small text links, selects and text buttons on touch screens */
+@media (pointer: coarse) {
+  a.inline-flex,
+  select,
+  button.hover\:underline {
+    min-height: 2rem;
+  }
 }

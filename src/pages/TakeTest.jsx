@@ -3,31 +3,30 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { mockTestsData } from "@/data/mock-data";
 import { useAuth } from "@/context/AuthContext";
-import { flagViolation, getTestById, recordAttempt } from "@/utils/content-store";
-import { fetchMockTestById, fetchExamSessionApi, syncExamSessionApi, submitMockTest } from "@/api/apiClient";
+import AiExamNotice, { ExamWatermark } from "@/components/AiExamNotice";
+import BrandName from "@/components/BrandName";
 import {
-  Clock,
-  ShieldAlert,
-  Camera,
-  CheckCircle2,
-  AlertTriangle,
-  ChevronRight,
-  ChevronLeft,
-  ArrowLeft,
-  ShieldCheck,
-  Award,
-  BookOpen,
-  X,
-  Menu,
-  Languages,
-  Send,
-  FileText,
-  Info,
-  CloudCheck,
-  RefreshCw,
-} from "lucide-react";
+  CandidatePhoto,
+  countStatuses,
+  EXAM_STATUSES,
+  ExamAlert,
+  ExamWindow,
+  GeneralInstructions,
+  StatusLegend,
+  StatusShape,
+} from "@/components/ExamScreenParts";
+import { EXAM_VIOLATIONS, warningLimit } from "@/utils/examViolations";
+import { canUseFullscreen, leaveFullscreen, lockKeyboard, useExamGuard } from "@/utils/useExamGuard";
+import { flagViolation, recordAttempt } from "@/utils/content-store";
+import { fetchExamInfo, startExam, fetchExamSessionApi, syncExamSessionApi, submitMockTest } from "@/api/apiClient";
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, FileText, Info, RefreshCw, ShieldAlert, X } from "lucide-react";
+
+const examTime = (value) => {
+  // Times without a zone are India time, as the server reads them
+  const date = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}+05:30`);
+  return date.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+};
 
 function normalizeQuestions(rawTest) {
   const qs = Array.isArray(rawTest?.questions) ? rawTest.questions : [];
@@ -74,7 +73,7 @@ function buildSections(rawTest, normalizedQuestions) {
       id: sec.id || `sec_${sIdx + 1}`,
       name: sec.name || `Part ${String.fromCharCode(65 + sIdx)}`,
       partLabel: `Part ${String.fromCharCode(65 + sIdx)}`,
-      questionsCount: indices.length,
+      questionsCount: indices.length || sec.questionsCount || rawTest?.totalQuestions || 0,
       questionIndices: indices,
     };
   });
@@ -82,34 +81,34 @@ function buildSections(rawTest, normalizedQuestions) {
 
 export default function TakeTestPage({ params }) {
   const resolvedParams = params ?? null;
-  const id = resolvedParams?.id || mockTestsData[0]?.id;
+  const id = resolvedParams?.id;
   const router = useRouter();
   const { user } = useAuth();
 
-  // Stable test object loaded once per `id` (prevents re-render state wipe bug)
-  const [test, setTest] = useState(() => {
-    const local = getTestById(id) || mockTestsData.find((t) => t.id === id) || mockTestsData[0];
-    return {
-      ...local,
-      questions: normalizeQuestions(local),
-    };
-  });
+  // The lobby shows only the test's details; the questions arrive when the server starts the attempt
+  const [test, setTest] = useState({ id, questions: [] });
+  const [loadStatus, setLoadStatus] = useState("loading"); // 'loading' | 'ready' | 'error'
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
 
   useEffect(() => {
     let active = true;
-    fetchMockTestById(id, "take").then((remote) => {
-      if (active && remote && remote.questions?.length) {
-        setTest((prev) => ({
-          ...prev,
-          ...remote,
-          questions: normalizeQuestions(remote),
-        }));
-      }
-    });
+    setLoadStatus("loading");
+    fetchExamInfo(id)
+      .then((remote) => {
+        if (!active) return;
+        setTest({ ...remote, questions: normalizeQuestions(remote) });
+        setLoadStatus("ready");
+      })
+      .catch((err) => {
+        console.error("Could not load the test:", err);
+        if (active) setLoadStatus("error");
+      });
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, loadAttempt]);
 
   const sections = useMemo(() => buildSections(test, test.questions), [test]);
 
@@ -117,7 +116,7 @@ export default function TakeTestPage({ params }) {
   const [testStarted, setTestStarted] = useState(false);
 
   // Exam State
-  const [timeLeft, setTimeLeft] = useState((test.duration || 120) * 60);
+  const [timeLeft, setTimeLeft] = useState(0); // set from the server's clock
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [questionStatus, setQuestionStatus] = useState(() => {
@@ -128,13 +127,17 @@ export default function TakeTestPage({ params }) {
     return init;
   });
   const [currentSection, setCurrentSection] = useState(() => sections[0]?.id || "sec_general");
-  const [paletteScope, setPaletteScope] = useState("section"); // 'section' | 'all'
+  const [lobbyPage, setLobbyPage] = useState(1); // two instruction pages
+  const [agreed, setAgreed] = useState(false);
+  const [paletteHidden, setPaletteHidden] = useState(false); // computers only
+  const [sectionInfo, setSectionInfo] = useState(null); // { id, left, top } while a section tab is hovered
   const [isPaletteOpenMobile, setIsPaletteOpenMobile] = useState(false);
   const [startedAt, setStartedAt] = useState(null);
 
   // Restore saved DB/local session if candidate refreshes mid-test
   const [sessionRestored, setSessionRestored] = useState(false);
-  const [syncState, setSyncState] = useState("idle"); // 'idle' | 'syncing' | 'synced' | 'ratelimited'
+  const [syncState, setSyncState] = useState("syncing"); // 'syncing' | 'synced' | 'ratelimited' | 'failed'
+  const [saveError, setSaveError] = useState(""); // stays until a save works again
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   // Language state: 'en' | 'hi'
@@ -148,11 +151,19 @@ export default function TakeTestPage({ params }) {
   // Anti-Cheating & Webcam State
   const [cameraStream, setCameraStream] = useState(null);
   const [cameraError, setCameraError] = useState(false);
+  const [promptsSettled, setPromptsSettled] = useState(false); // camera and keyboard permission prompts answered
+  const [guardArmed, setGuardArmed] = useState(false);
   const [warningCount, setWarningCount] = useState(0);
+  const [violationLog, setViolationLog] = useState([]); // [{ type, at }]
+  const [blockedNotice, setBlockedNotice] = useState(false);
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [warningMessage, setWarningMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null); // { message, violationTerminated }
   const videoRef = useRef(null);
+  const submittingRef = useRef(false); // blocks a second submit before isSubmitting re-renders
+  const terminationTimerRef = useRef(null);
+  const blockedTimerRef = useRef(null);
 
   // Ensure questionStatus covers any dynamically fetched questions without overwriting existing answers
   useEffect(() => {
@@ -170,38 +181,73 @@ export default function TakeTestPage({ params }) {
   }, [test.id, test.questions.length]);
 
   // Check for existing in-progress exam session in DB on mount
+  const applySession = (savedSession) => {
+    if (savedSession.selectedAnswers && Object.keys(savedSession.selectedAnswers).length > 0) {
+      setSelectedAnswers(savedSession.selectedAnswers);
+    }
+    if (savedSession.questionStatus && Object.keys(savedSession.questionStatus).length > 0) {
+      setQuestionStatus(savedSession.questionStatus);
+    }
+    if (typeof savedSession.currentQuestionIndex === "number") {
+      setCurrentQuestionIndex(savedSession.currentQuestionIndex);
+    }
+    if (savedSession.currentSection) {
+      setCurrentSection(savedSession.currentSection);
+    }
+    if (typeof savedSession.remainingSeconds === "number") {
+      setTimeLeft(savedSession.remainingSeconds);
+    }
+    if (typeof savedSession.violationsCount === "number") {
+      setWarningCount(savedSession.violationsCount);
+    }
+    if (Array.isArray(savedSession.violationLog)) {
+      setViolationLog(savedSession.violationLog);
+    }
+    if (savedSession.startedAt) {
+      setStartedAt(savedSession.startedAt);
+    }
+    setLastSyncedAt(savedSession.lastSyncedAt || null);
+  };
+
   useEffect(() => {
     let active = true;
     fetchExamSessionApi(id).then((savedSession) => {
       if (!active || !savedSession) return;
-      if (savedSession.selectedAnswers && Object.keys(savedSession.selectedAnswers).length > 0) {
-        setSelectedAnswers(savedSession.selectedAnswers);
-      }
-      if (savedSession.questionStatus && Object.keys(savedSession.questionStatus).length > 0) {
-        setQuestionStatus(savedSession.questionStatus);
-      }
-      if (typeof savedSession.currentQuestionIndex === "number") {
-        setCurrentQuestionIndex(savedSession.currentQuestionIndex);
-      }
-      if (savedSession.currentSection) {
-        setCurrentSection(savedSession.currentSection);
-      }
-      if (typeof savedSession.remainingSeconds === "number" && savedSession.remainingSeconds > 0) {
-        setTimeLeft(savedSession.remainingSeconds);
-      }
-      if (typeof savedSession.violationsCount === "number") {
-        setWarningCount(savedSession.violationsCount);
-      }
-      if (savedSession.startedAt) {
-        setStartedAt(savedSession.startedAt);
-      }
+      applySession(savedSession);
       setSessionRestored(true);
-      setLastSyncedAt(savedSession.lastSyncedAt || null);
     });
     return () => {
       active = false;
     };
   }, [id]);
+
+  const handleStart = async () => {
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    if (starting) return;
+    setStarting(true);
+    setStartError("");
+    // Full screen must be asked for before waiting on the server, while the click still counts
+    // A browser that never answers must not hold the student here while the clock runs
+    const fullscreenReady = isProctored
+      ? Promise.race([requestFullscreen(), new Promise((resolve) => setTimeout(resolve, 3000))])
+      : null;
+    try {
+      const { test: paper, session } = await startExam(id);
+      setTest({ ...paper, questions: normalizeQuestions(paper) });
+      applySession(session);
+      await fullscreenReady;
+      setTestStarted(true);
+    } catch (err) {
+      await fullscreenReady;
+      leaveFullscreen();
+      setStartError(err.message);
+    } finally {
+      setStarting(false);
+    }
+  };
 
   // Latest state ref for debounced / periodic DB sync
   const latestStateRef = useRef({});
@@ -212,7 +258,9 @@ export default function TakeTestPage({ params }) {
     currentSection,
     remainingSeconds: timeLeft,
     violationsCount: warningCount,
+    violationLog,
     startedAt,
+    lastSyncedAt,
   };
 
   const triggerDbSync = useCallback(async (overrideState = null) => {
@@ -222,11 +270,13 @@ export default function TakeTestPage({ params }) {
     const res = await syncExamSessionApi(test.id, payload);
     if (res?.ok) {
       setSyncState("synced");
+      setSaveError("");
       setLastSyncedAt(res.syncedAt || new Date().toISOString());
     } else if (res?.rateLimited) {
       setSyncState("ratelimited");
     } else {
-      setSyncState("idle");
+      setSyncState("failed");
+      setSaveError(res.message);
     }
   }, [testStarted, isSubmitting, test.id]);
 
@@ -246,6 +296,14 @@ export default function TakeTestPage({ params }) {
       triggerDbSync();
     }, 20000);
     return () => clearInterval(hb);
+  }, [testStarted, isSubmitting, triggerDbSync]);
+
+  // Save as soon as the internet is back
+  useEffect(() => {
+    if (!testStarted || isSubmitting) return;
+    const saveNow = () => triggerDbSync();
+    window.addEventListener("online", saveNow);
+    return () => window.removeEventListener("online", saveNow);
   }, [testStarted, isSubmitting, triggerDbSync]);
 
   // Request Webcam Feed once test starts
@@ -273,7 +331,10 @@ export default function TakeTestPage({ params }) {
         setCameraError(true);
       }
     }
-    setupCamera();
+    setupCamera().then(async () => {
+      if (isProctored) await lockKeyboard();
+      setPromptsSettled(true);
+    });
 
     return () => {
       if (streamRef) {
@@ -289,54 +350,86 @@ export default function TakeTestPage({ params }) {
     }
   }, [cameraStream, testStarted]);
 
-  // Countdown Timer
+  // Countdown Timer. Measured against the clock, because browsers slow timers in background tabs.
   useEffect(() => {
     if (!testStarted) return;
+    const endsAt = Date.now() + latestStateRef.current.remainingSeconds * 1000;
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleSubmitTest(true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setTimeLeft(left);
+      if (left === 0) clearInterval(timer);
     }, 1000);
     return () => clearInterval(timer);
   }, [testStarted]);
 
-  // Anti-Cheating Visibility Listener (with 5-second grace period on exam start)
+  // Runs after the render in which time ran out, so it sends the latest answers
+  const timeIsUp = testStarted && timeLeft <= 0;
+  useEffect(() => {
+    if (timeIsUp) handleSubmitTest(true);
+  }, [timeIsUp]);
+
+  // Anti-cheating guard. Armed once permission prompts are answered, because prompts take focus away.
+  const isProctored = test.proctored !== false;
+  const maxWarnings = warningLimit(test);
+  // First part of the account id: short enough to read, and found inside the full id teachers see
+  const rollCode = user?.rollNo || (user?.id || "").replace(/^usr_/, "").split("-")[0];
+  const guardActive = testStarted && isProctored && !isSubmitting && !submitError && timeLeft > 0;
+  useEffect(() => {
+    if (!testStarted || !promptsSettled) return;
+    const timer = setTimeout(() => setGuardArmed(true), 1500);
+    return () => clearTimeout(timer);
+  }, [testStarted, promptsSettled]);
   useEffect(() => {
     if (!testStarted) return;
-    const graceTimer = setTimeout(() => {
-      const handleVisibilityChange = () => {
-        if (document.hidden) {
-          handleViolation("Window Minimized or Tab Switched! Anti-cheating proctor has detected an off-screen event.");
-        }
-      };
+    const timer = setTimeout(() => setGuardArmed(true), 30000); // an ignored prompt does not switch the guard off
+    return () => clearTimeout(timer);
+  }, [testStarted]);
+  useEffect(() => () => {
+    clearTimeout(terminationTimerRef.current);
+    clearTimeout(blockedTimerRef.current);
+    leaveFullscreen();
+  }, []);
 
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-      return () => {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-      };
-    }, 5000);
-    return () => clearTimeout(graceTimer);
-  }, [testStarted, warningCount]);
-
-  const handleViolation = (msg) => {
-    if (isSubmitting) return;
+  const handleViolation = (type) => {
+    // Nothing to report once the exam is being submitted, has run out, or is waiting for a retry
+    if (submittingRef.current || submitError || timeLeft <= 0 || terminationTimerRef.current) return;
     const newCount = warningCount + 1;
+    const newLog = [...violationLog, { type, at: new Date().toISOString() }];
     setWarningCount(newCount);
+    setViolationLog(newLog);
     if (user) flagViolation(user.id);
-    setWarningMessage(msg);
+    setWarningMessage(EXAM_VIOLATIONS[type].message);
     setShowWarningModal(true);
-    triggerDbSync({ violationsCount: newCount });
-    if (newCount >= 3) {
-      setTimeout(() => {
-        handleSubmitTest(false, true);
-      }, 2500);
-    }
+    triggerDbSync({ violationsCount: newCount, violationLog: newLog });
+    if (newCount >= maxWarnings) endForViolations();
   };
+
+  const endForViolations = () => {
+    terminationTimerRef.current = setTimeout(() => {
+      handleSubmitTest(false, true);
+    }, 2500);
+  };
+
+  // Reloading the page does not undo a third warning
+  useEffect(() => {
+    if (!guardActive || warningCount < maxWarnings || terminationTimerRef.current) return;
+    setWarningMessage("This attempt already has the maximum number of warnings.");
+    setShowWarningModal(true);
+    endForViolations();
+  }, [guardActive]);
+
+  const handleBlocked = () => {
+    setBlockedNotice(true);
+    clearTimeout(blockedTimerRef.current);
+    blockedTimerRef.current = setTimeout(() => setBlockedNotice(false), 2500);
+  };
+
+  const { covered, outsideFullscreen, requestFullscreen } = useExamGuard({
+    active: guardActive,
+    armed: guardArmed,
+    onViolation: handleViolation,
+    onBlocked: handleBlocked,
+  });
 
   const formatTime = (seconds) => {
     const hrs = Math.floor(seconds / 3600);
@@ -441,11 +534,17 @@ export default function TakeTestPage({ params }) {
   };
 
   const handleSubmitTest = async (timeUp = false, violationTerminated = false) => {
-    if (isSubmitting) return;
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    clearTimeout(terminationTimerRef.current);
+    terminationTimerRef.current = null;
+    // Timers call this from an older render, so read the current answers from the ref
+    const latest = latestStateRef.current;
     setShowSubmitModal(false);
+    setSubmitError(null);
     setIsSubmitting(true);
 
-    const timeSpent = Math.max(0, (test.duration || 120) * 60 - timeLeft);
+    const timeSpent = Math.max(0, (test.duration || 120) * 60 - latest.remainingSeconds);
     const studentIdentity = user?.email || user?.id || "student@gpaacademy.in";
 
     try {
@@ -453,15 +552,15 @@ export default function TakeTestPage({ params }) {
       const serverResult = await submitMockTest({
         testId: test.id,
         studentId: studentIdentity,
-        selectedAnswers,
-        questionStatus,
+        selectedAnswers: latest.selectedAnswers,
+        questionStatus: latest.questionStatus,
         timeSpent,
-        violationsCount: warningCount,
+        violationsCount: latest.violationsCount,
+        violationLog: latest.violationLog,
         violationTerminated,
       });
 
       if (serverResult) {
-        localStorage.setItem(`gpa_test_result_${test.id}`, JSON.stringify(serverResult));
         if (user?.id) {
           recordAttempt(user.id, {
             testId: test.id,
@@ -469,731 +568,532 @@ export default function TakeTestPage({ params }) {
             score: serverResult.score,
             totalMarks: serverResult.totalMarks,
             date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
-            violations: warningCount,
+            violations: latest.violationsCount,
             accuracy: serverResult.accuracy,
-            selectedAnswers,
+            selectedAnswers: latest.selectedAnswers,
           });
         }
       }
     } catch (e) {
-      console.warn("Submit sync error:", e);
+      setShowWarningModal(false);
+      setSubmitError({ message: e.message, violationTerminated });
+      setIsSubmitting(false);
+      submittingRef.current = false;
+      return;
     }
 
     router.push(`/mock-tests/${test.id}/result`);
   };
 
-  // Strict TCS iON 5-state counts across overall test
-  const answeredOnlyCount = Object.values(questionStatus).filter((s) => s === "answered").length;
-  const answeredMarkedCount = Object.values(questionStatus).filter((s) => s === "answered_marked").length;
-  const markedOnlyCount = Object.values(questionStatus).filter((s) => s === "marked").length;
-  const notAnsweredCount = Object.values(questionStatus).filter((s) => s === "not_answered").length;
-  const notVisitedCount = Object.values(questionStatus).filter((s) => s === "not_visited").length;
-  const totalEvaluatedAnswered = answeredOnlyCount + answeredMarkedCount;
-
   const activeSectionObj = sections.find((s) => s.id === currentSection) || sections[0];
-  const paletteIndices = paletteScope === "section" && activeSectionObj?.questionIndices?.length
+  const paletteIndices = activeSectionObj?.questionIndices?.length
     ? activeSectionObj.questionIndices
     : test.questions.map((_, i) => i);
+  const answeredTotal = Object.values(questionStatus).filter((s) => s === "answered" || s === "answered_marked").length;
 
-  // 1. PRE-EXAM LOBBY (Before Starting Test)
-  if (!testStarted) {
+  if (loadStatus !== "ready") {
     return (
-      <div className="min-h-screen bg-[#fbf8f3] dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col justify-center items-center p-4 sm:p-6 select-none font-sans">
-        <div className="max-w-4xl w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-[28px] p-6 sm:p-10 shadow-xl shadow-slate-900/5 space-y-7">
-          {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
-            <div>
-              <Link href="/mock-tests" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#07162c] dark:text-slate-400 dark:hover:text-white mb-3 transition">
-                <ArrowLeft size={14} /> Back to Mock Tests
-              </Link>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 dark:bg-red-600/20 text-[#991b1b] dark:text-red-400 text-xs font-bold uppercase tracking-wider mb-2 border border-red-200 dark:border-red-500/30">
-                <ShieldCheck size={14} /> TCS iON Standard CBT Environment
-              </div>
-              <h1 className="text-2xl md:text-3xl font-black text-[#07162c] dark:text-white">{test.title}</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{test.subject} • {sections.length} Parts / Sections • {test.questions.length} Questions</p>
-            </div>
-
-            <div className="flex items-center gap-3 self-start md:self-auto">
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
-                <div className="text-xl font-extrabold text-[#991b1b] dark:text-red-500 font-mono">{test.duration || 120} Mins</div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider">Exam Duration</div>
-              </div>
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
-                <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">{test.totalMarks}</div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider">Total Marks</div>
-              </div>
-            </div>
-          </div>
-
-          {sessionRestored && (
-            <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs font-semibold text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
-              <span>Saved exam session restored from server ({Object.keys(selectedAnswers).length} answers preserved). Click below to resume right where you left off.</span>
-              <span className="font-mono font-bold shrink-0">{formatTime(timeLeft)} left</span>
-            </div>
-          )}
-
-          {/* Sectional Pattern Table (TCS Style) */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="bg-slate-100 dark:bg-slate-800/80 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              Examination Paper Structure (Section-Wise Distribution)
-            </div>
-            <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-              {sections.map((sec) => (
-                <div key={sec.id} className="px-4 py-2.5 flex items-center justify-between bg-white dark:bg-slate-900">
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    <span className="text-[#072167] dark:text-blue-400 mr-2">{sec.partLabel}:</span>
-                    {sec.name}
-                  </span>
-                  <span className="font-mono font-bold text-slate-600 dark:text-slate-400">
-                    {sec.questionsCount} Questions
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Instructions Box */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-6 rounded-2xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                <BookOpen size={16} className="text-[#991b1b] dark:text-red-400" /> Exam Rules & Scheme
-              </h4>
-              <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-2 font-medium">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> Duration: {test.duration || 120} Minutes (Auto-saved to Database)
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> {test.questions.length} Questions • {test.totalMarks} Total Marks
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> Answered &amp; Marked for Review is evaluated per TCS rules
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> Full 5-State Question Palette &amp; Section Switching
-                </li>
-              </ul>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                <Camera size={16} className="text-emerald-600 dark:text-emerald-400" /> AI Proctoring Verification
-              </h4>
-              <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-2 font-medium">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> Webcam access active for live proctoring preview
-                </li>
-                <li className="flex items-center gap-2">
-                  <AlertTriangle size={14} className="text-amber-500 shrink-0" /> Window minimizing &amp; tab switching triggers warning
-                </li>
-                <li className="flex items-center gap-2">
-                  <AlertTriangle size={14} className="text-red-500 shrink-0" /> 3 Warnings trigger automatic test submission &amp; lock
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> Rate-limited secure server grading &amp; session sync
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Start Test Action Bar */}
-          <div className="pt-4 flex flex-col md:flex-row items-center justify-between gap-4 border-t border-slate-200 dark:border-slate-800">
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Candidate: <span className="text-slate-900 dark:text-white font-bold">{user?.name || "Student Aspirant"}</span> ({user?.email || "student@gpaacademy.in"})
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!startedAt) setStartedAt(new Date().toISOString());
-                setTestStarted(true);
-              }}
-              className="w-full md:w-auto px-8 py-4 rounded-2xl bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-black text-sm shadow-xl shadow-red-900/20 flex items-center justify-center gap-2.5 transition active:scale-95"
-            >
-              <Award size={18} /> {sessionRestored ? `Resume Proctored Exam (${formatTime(timeLeft)})` : `Enter Proctored Exam Hall (${test.duration || 120} Mins)`}
-            </button>
-          </div>
-        </div>
-      </div>
+      <main className="cbt min-h-screen bg-white flex flex-col justify-center items-center gap-4 p-6 text-center">
+        {loadStatus === "loading" ? (
+          <p role="status" className="text-sm">Loading test...</p>
+        ) : (
+          <>
+            <p role="alert" className="text-sm">This test could not be loaded. Check your connection and try again.</p>
+            <button type="button" onClick={() => setLoadAttempt((n) => n + 1)} className="cbt-btn cbt-btn-primary">Try again</button>
+            <Link href="/mock-tests" className="text-sm underline">Back to Mock Tests</Link>
+          </>
+        )}
+      </main>
     );
   }
 
-  const qText = (lang === "hi" && currentQ.questionHi) ? currentQ.questionHi : currentQ.question;
-  const qOptions = (lang === "hi" && currentQ.optionsHi && currentQ.optionsHi.length) ? currentQ.optionsHi : currentQ.options;
+  const totalQuestions = test.totalQuestions || test.questions.length;
+  const titleBar = (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <img src="/gpa-emblem.png" alt="Gyan Prapti Academy" className="h-6 w-6 shrink-0 rounded-full bg-white object-contain" />
+      <h1 className="truncate text-sm font-bold text-[#f7e64c]">{test.title}</h1>
+    </div>
+  );
 
-  // 2. LIVE PROCTORED EXAM ROOM (TCS iON CBT STANDARD)
-  return (
-    <div className="flex flex-col min-h-screen md:h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-x-hidden md:overflow-hidden font-sans select-none transition-colors">
-      {/* Top CBT Header */}
-      <header className="bg-[#07162c] text-white px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between shadow-md z-20 shrink-0 border-b border-slate-800 gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-[#991b1b] font-extrabold text-[10px] sm:text-xs tracking-wider shrink-0">
-            GPA CBT
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="font-bold text-xs sm:text-sm text-white truncate">{test.title}</h1>
-            <p className="text-[10px] sm:text-[11px] text-slate-300 font-medium truncate hidden sm:block">
-              Candidate: {user?.name || "Student"} • Roll: GPA-{user?.id || "9283"}
-            </p>
-          </div>
-        </div>
+  // 1. INSTRUCTIONS (two pages, before the test starts)
+  if (!testStarted) {
+    return (
+      <main className="cbt flex h-dvh flex-col bg-white select-none">
+        <header className="flex shrink-0 items-center gap-3 bg-[#363636] px-3 py-2">
+          {titleBar}
+          <Link href="/mock-tests" className="shrink-0 text-xs text-white underline">Back to Mock Tests</Link>
+        </header>
 
-        {/* Sync Status + Question Paper + Instructions + Language + Timer + Submit */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          {/* DB Sync Indicator */}
-          <div
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-semibold text-slate-200"
-            title={lastSyncedAt ? `Last saved to database at ${new Date(lastSyncedAt).toLocaleTimeString()}` : "Auto-syncing to server"}
-          >
-            {syncState === "syncing" ? (
-              <>
-                <RefreshCw size={12} className="animate-spin text-amber-300" />
-                <span>Saving...</span>
-              </>
-            ) : syncState === "ratelimited" ? (
-              <>
-                <AlertTriangle size={12} className="text-amber-400" />
-                <span>Rate limit wait</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={12} className="text-emerald-400" />
-                <span>Saved to DB</span>
-              </>
-            )}
-          </div>
+        <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+          <div className="flex min-h-0 flex-1 flex-col md:border-r md:border-[#8a8a8a]">
+            <h2 className="shrink-0 bg-[#bfe4f3] px-4 py-2 text-base font-bold text-[#3c4a52]">
+              {lobbyPage === 1 ? "Instructions" : "Other Important Instructions"}
+            </h2>
 
-          <button
-            type="button"
-            onClick={() => setShowQuestionPaperModal(true)}
-            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
-          >
-            <FileText size={13} /> Question Paper
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowInstructionsModal(true)}
-            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
-          >
-            <Info size={13} /> Instructions
-          </button>
-
-          {/* Language Selector */}
-          <button
-            type="button"
-            onClick={() => setLang(lang === "en" ? "hi" : "en")}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-1 transition"
-            title="Toggle English / Hindi"
-          >
-            <Languages size={13} className="text-amber-400" />
-            <span>{lang === "en" ? "EN" : "हिन्दी"}</span>
-          </button>
-
-          {/* Countdown Clock */}
-          <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-mono text-xs sm:text-sm font-bold shadow-inner">
-            <Clock size={13} className={timeLeft < 300 ? "text-red-400 animate-pulse" : "text-emerald-400"} />
-            <span className={timeLeft < 300 ? "text-red-400" : "text-white"}>{formatTime(timeLeft)}</span>
-          </div>
-
-          {/* Submit Action */}
-          <button
-            type="button"
-            onClick={() => setShowSubmitModal(true)}
-            className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#991b1b] hover:bg-[#7f1d1d] font-bold text-xs text-white transition shadow-md shrink-0"
-          >
-            Submit
-          </button>
-        </div>
-      </header>
-
-      {/* Section Switcher Tabs (TCS iON Parts) & Mobile Palette Button */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-2 flex items-center justify-between gap-2 shrink-0 shadow-xs">
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto min-w-0 flex-1 no-scrollbar py-0.5">
-          {sections.map((sec) => {
-            const secAnswered = sec.questionIndices.filter(
-              (idx) => questionStatus[idx] === "answered" || questionStatus[idx] === "answered_marked"
-            ).length;
-            return (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => handleSwitchSection(sec.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                  currentSection === sec.id
-                    ? "bg-[#072167] text-white shadow-sm"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                }`}
-              >
-                <span>{sec.partLabel}: {sec.name}</span>
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
-                  currentSection === sec.id ? "bg-white/20 text-white" : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                }`}>
-                  {secAnswered}/{sec.questionsCount}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Mobile Palette Toggle Button */}
-        <button
-          type="button"
-          onClick={() => setIsPaletteOpenMobile(!isPaletteOpenMobile)}
-          className="md:hidden flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0"
-        >
-          <Menu size={14} /> <span>Palette ({totalEvaluatedAnswered}/{test.questions.length})</span>
-        </button>
-
-        <div className="hidden sm:flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-          <span>AI Proctor Active</span>
-        </div>
-      </div>
-
-      {/* Main Examination Layout */}
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-        {/* Left: Question Area */}
-        <div className="flex-1 flex flex-col bg-white dark:bg-slate-950 md:border-r border-slate-200 dark:border-slate-800 overflow-y-auto">
-          {/* Question Header */}
-          <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <span className="px-3 py-1 rounded-lg bg-[#07162c] dark:bg-red-600 text-white text-xs font-bold">
-                Question No. {currentQuestionIndex + 1} of {test.questions.length}
-              </span>
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                {currentQ.sectionName}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-bold">
-              <span className="text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-500/20">
-                +{currentQ.marks || 1} Correct
-              </span>
-              <span className="text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 px-2.5 py-1 rounded-md border border-red-200 dark:border-red-500/20">
-                -{currentQ.negativeMarks ?? 0.25} Negative
-              </span>
-            </div>
-          </div>
-
-          {/* Question Text & Options */}
-          <div className="p-5 sm:p-8 flex-1">
-            <h3 className="text-base md:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">
-              {qText}
-            </h3>
-
-            {currentQ.imageUrl && (
-              <div className="mt-4 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 max-w-lg">
-                <img
-                  src={currentQ.imageUrl}
-                  alt={`Diagram for Question ${currentQuestionIndex + 1}`}
-                  className="max-h-72 w-auto rounded-xl object-contain mx-auto"
-                />
-              </div>
-            )}
-
-            {/* If questionType is BLANKS with text entry */}
-            {currentQ.questionType === "BLANKS" && !qOptions?.length ? (
-              <div className="mt-6 max-w-lg space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                  Enter Your Answer:
-                </label>
-                <input
-                  type="text"
-                  value={selectedAnswers[currentQuestionIndex] ?? ""}
-                  onChange={(e) => handleTextAnswerChange(e.target.value)}
-                  placeholder="Type answer here..."
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:border-[#072167]"
-                />
-              </div>
-            ) : (
-              <div className="mt-6 sm:mt-8 space-y-3 max-w-2xl">
-                {qOptions?.map((option, optIdx) => {
-                  const isSelected = selectedAnswers[currentQuestionIndex] === optIdx;
-                  return (
-                    <button
-                      key={`${currentQuestionIndex}_${optIdx}`}
-                      type="button"
-                      onClick={() => handleSelectOption(optIdx)}
-                      aria-pressed={isSelected}
-                      className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center gap-4 cursor-pointer ${
-                        isSelected
-                          ? "border-[#072167] dark:border-red-500 bg-blue-50/70 dark:bg-red-500/10 text-slate-900 dark:text-white font-bold shadow-sm ring-2 ring-[#072167]/20 dark:ring-red-500/20"
-                          : "border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium"
-                      }`}
-                    >
-                      <div
-                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          isSelected ? "border-[#072167] dark:border-red-500 bg-[#072167] dark:bg-red-600 text-white" : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
-                        }`}
-                      >
-                        {isSelected && <span className="w-2 h-2 rounded-full bg-white"></span>}
-                      </div>
-                      <span className="text-sm">{option}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Bottom Action Buttons (TCS iON Standard) */}
-          <div className="p-3.5 sm:p-5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0">
-            <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 sm:gap-3">
-              {/* Left Actions */}
-              <div className="flex items-center gap-2 col-span-2 sm:col-span-1">
-                <button
-                  type="button"
-                  onClick={handleMarkForReviewAndNext}
-                  className="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 rounded-xl bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 hover:bg-purple-200 font-bold text-xs transition border border-purple-200 dark:border-purple-500/30 text-center"
-                >
-                  Mark for Review &amp; Next
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClearResponse}
-                  className="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 font-bold text-xs transition border border-slate-200 dark:border-slate-700 text-center"
-                >
-                  Clear Response
-                </button>
-              </div>
-
-              {/* Right Actions */}
-              <div className="flex items-center gap-2 col-span-2 sm:col-span-1">
-                <button
-                  type="button"
-                  onClick={() => currentQuestionIndex > 0 && jumpToQuestion(currentQuestionIndex - 1)}
-                  disabled={currentQuestionIndex === 0}
-                  className="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 disabled:opacity-40 text-slate-700 dark:text-slate-300 font-bold text-xs transition border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1"
-                >
-                  <ChevronLeft size={16} /> Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveAndNext}
-                  className="flex-2 sm:flex-initial px-4 sm:px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1"
-                >
-                  Save &amp; Next <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Live Camera Feed & TCS iON 5-State Question Palette */}
-        <div
-          className={`w-full md:w-80 lg:w-96 bg-slate-50 dark:bg-slate-900 flex flex-col shrink-0 overflow-y-auto border-l border-slate-200 dark:border-slate-800 ${
-            isPaletteOpenMobile ? "fixed inset-0 z-50 p-4 bg-white dark:bg-slate-900" : "hidden md:flex"
-          }`}
-        >
-          {isPaletteOpenMobile && (
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-3 md:hidden">
-              <span className="font-extrabold text-sm text-slate-900 dark:text-white">Question Palette</span>
-              <button type="button" onClick={() => setIsPaletteOpenMobile(false)} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500">
-                <X size={18} />
-              </button>
-            </div>
-          )}
-
-          {/* AI Webcam Proctoring Box */}
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
-                <Camera size={14} className="text-emerald-500" />
-                <span>Live AI Proctoring</span>
-              </div>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                Supervised
-              </span>
-            </div>
-
-            <div className="relative aspect-video rounded-xl bg-slate-900 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-inner flex items-center justify-center">
-              <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover mirror" />
-
-              {cameraError && (
-                <div className="absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center p-3 text-center">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping mb-1"></div>
-                  <span className="text-[11px] font-bold text-white">AI Proctor Monitor Active</span>
-                  <span className="text-[9px] text-slate-400 mt-0.5">Focus tracking enabled</span>
-                </div>
+            <div key={lobbyPage} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+              {sessionRestored && (
+                <p className="mb-4 border border-[#9cc7e6] bg-[#eef6fc] px-3 py-2 text-sm">
+                  Your exam is still running. {Object.keys(selectedAnswers).length} answers are saved. Time left: <strong>{formatTime(timeLeft)}</strong>. Go to the next page to continue.
+                </p>
               )}
 
-              <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/60 backdrop-blur-xs flex items-center gap-1.5 text-[10px] font-bold text-white">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> REC
-              </div>
+              {lobbyPage === 1 ? (
+                <GeneralInstructions duration={test.duration || 120} />
+              ) : (
+                <div className="space-y-4 text-sm leading-relaxed">
+                  <h3 className="font-bold underline">Test Details:</h3>
+                  <table className="w-full max-w-2xl border-collapse text-left">
+                    <thead>
+                      <tr className="bg-[#f0f0f0]">
+                        <th scope="col" className="border border-[#8a8a8a] px-3 py-1.5">Section</th>
+                        <th scope="col" className="border border-[#8a8a8a] px-3 py-1.5">Test</th>
+                        <th scope="col" className="border border-[#8a8a8a] px-3 py-1.5 text-center">Questions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sections.map((sec) => (
+                        <tr key={sec.id}>
+                          <td className="border border-[#8a8a8a] px-3 py-1.5 whitespace-nowrap">{sec.partLabel}</td>
+                          <td className="border border-[#8a8a8a] px-3 py-1.5">{sec.name}</td>
+                          <td className="border border-[#8a8a8a] px-3 py-1.5 text-center">{sec.questionsCount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <ol className="list-decimal space-y-3 pl-5">
+                    <li>The test has <strong>{totalQuestions} questions</strong> for <strong>{test.totalMarks} marks</strong>. Time: <strong>{test.duration || 120} minutes</strong>.</li>
+                    <li>The marks for a correct answer and the negative marks are shown above each question.</li>
+                    {test.startTime && <li>The test opens at {examTime(test.startTime)}.</li>}
+                    {test.endTime && <li>The test closes at {examTime(test.endTime)}.</li>}
+                    {test.maxAttempts > 0 && test.maxAttempts < 999 && (
+                      <li>Attempts used: {test.attemptsUsed || 0} of {test.maxAttempts}.</li>
+                    )}
+                    <li>The browser asks for your camera. Allow it, so that your live picture shows in the photo box.</li>
+                    {isProctored ? (
+                      <>
+                        <li>
+                          {canUseFullscreen()
+                            ? "The test opens in full screen. Leaving full screen, minimizing, reloading or switching tabs or apps gives a warning."
+                            : "This device has no full screen mode. Minimizing, reloading or switching tabs gives a warning."}
+                        </li>
+                        <li>Screenshot keys, printing, saving the page and developer tools also give a warning. Copy, paste and right-click are off.</li>
+                        <li><strong>The test is submitted by itself at warning {maxWarnings}.</strong></li>
+                      </>
+                    ) : (
+                      <li>Full screen is not required for this test.</li>
+                    )}
+                  </ol>
+                </div>
+              )}
             </div>
 
-            {warningCount > 0 && (
-              <div className="mt-2 p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 flex items-center gap-2 text-red-600 dark:text-red-400 text-xs font-bold">
-                <ShieldAlert size={15} />
-                <span>Warnings: {warningCount} / 3</span>
+            <div className="shrink-0 border-t border-[#c3c3c3] px-4 py-3 sm:px-6">
+              {startError && (
+                <p role="alert" className="mb-3 border border-[#d9a0a0] bg-[#fdf0f0] px-3 py-2 text-sm text-[#8f1414]">{startError}</p>
+              )}
+              {lobbyPage === 1 ? (
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => setLobbyPage(2)} className="cbt-btn">Next &gt;</button>
+                </div>
+              ) : (
+                <>
+                  {user && (
+                    <label className="mb-3 flex cursor-pointer items-start gap-2 text-sm">
+                      <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>I have read and understood the instructions. I agree to follow the rules of this examination.</span>
+                    </label>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <button type="button" onClick={() => setLobbyPage(1)} className="cbt-btn">&lt; Previous</button>
+                    <button type="button" onClick={handleStart} disabled={starting || (Boolean(user) && !agreed)} className="cbt-btn cbt-btn-primary">
+                      {!user ? "Sign in to take this test" : starting ? "Please wait..." : sessionRestored ? "Continue the test" : "I am ready to begin"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-3 border-b border-[#c3c3c3] px-4 py-2 md:w-56 md:flex-col md:border-b-0 md:py-6 md:text-center">
+            <div className="flex h-12 w-12 items-center justify-center overflow-hidden border border-[#c3c3c3] bg-[#f4f8fa] md:h-28 md:w-28">
+              <CandidatePhoto user={user} />
+            </div>
+            <div className="min-w-0 text-sm">
+              <p className="font-bold break-words text-[#2f5f86]">{user?.name || "Not signed in"}</p>
+              {user && <p className="text-xs break-words">Roll No: {rollCode}</p>}
+            </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const hasHindi = (q) => Boolean(q.questionHi || q.optionsHi?.length);
+  const textOf = (q) => (lang === "hi" && q.questionHi ? q.questionHi : q.question);
+  const qOptions = (lang === "hi" && currentQ.optionsHi?.length) ? currentQ.optionsHi : currentQ.options;
+  const isTyped = currentQ.questionType === "BLANKS" && !qOptions?.length;
+  const infoSection = sections.find((s) => s.id === sectionInfo?.id);
+  const syncLabel = { syncing: "Saving...", ratelimited: "Waiting to save", failed: "Not saved" }[syncState] || "Saved";
+  const showSectionInfo = (id) => (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setSectionInfo({ id, left: Math.max(8, Math.min(box.left, window.innerWidth - 272)), top: box.bottom + 6 });
+  };
+
+  // 2. EXAM SCREEN
+  return (
+    <main className="cbt print:hidden flex h-dvh flex-col overflow-hidden bg-white select-none">
+      <header className="flex shrink-0 items-center gap-3 bg-[#363636] px-3 py-1.5 text-white">
+        {titleBar}
+        <button type="button" onClick={() => setShowQuestionPaperModal(true)} aria-label="Question Paper" className="flex min-h-8 shrink-0 items-center gap-1.5 text-xs hover:underline">
+          <FileText size={16} className="text-[#8fd16a]" aria-hidden="true" /> <span className="hidden sm:inline">Question Paper</span>
+        </button>
+        <button type="button" onClick={() => setShowInstructionsModal(true)} aria-label="View Instructions" className="flex min-h-8 shrink-0 items-center gap-1.5 text-xs hover:underline">
+          <Info size={16} className="text-[#7cc4f0]" aria-hidden="true" /> <span className="hidden sm:inline">View Instructions</span>
+        </button>
+      </header>
+
+      <div className="relative flex min-h-0 flex-1">
+        {/* Left: sections, question and buttons */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-3 bg-[#ececec] px-3 py-1.5 text-xs">
+            <span className="hidden truncate bg-[#1a75b5] px-3 py-1.5 font-bold text-white md:block">{test.subject || "Test"}</span>
+            <span
+              role="status"
+              className={`flex items-center gap-1.5 ${syncState === "failed" ? "font-bold text-[#a31515]" : "text-[#444]"}`}
+              title={lastSyncedAt ? `Last saved at ${new Date(lastSyncedAt).toLocaleTimeString()}` : undefined}
+            >
+              {syncState === "synced" ? <CheckCircle2 size={14} className="text-[#2f7d14]" aria-hidden="true" /> : syncState === "syncing" ? <RefreshCw size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
+              {syncLabel}
+            </span>
+            <span className="flex gap-2 md:hidden">
+              <button type="button" onClick={() => setIsPaletteOpenMobile(true)} className="min-h-9 border border-[#a9a9a9] bg-white px-3">
+                Questions ({answeredTotal}/{test.questions.length})
+              </button>
+              <button type="button" onClick={() => setShowSubmitModal(true)} className="min-h-9 bg-[#0a6ebd] px-3 text-white">Submit</button>
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between px-3 py-1.5 text-sm">
+            <span>Sections</span>
+            <span className={`font-bold ${timeLeft < 300 ? "text-[#c01818]" : ""}`}>Time Left : <span className="tabular-nums">{formatTime(timeLeft)}</span></span>
+          </div>
+
+          <div className="no-scrollbar flex shrink-0 overflow-x-auto border-y border-[#c3c3c3]">
+            {sections.map((sec) => {
+              const isActive = currentSection === sec.id;
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => handleSwitchSection(sec.id)}
+                  onMouseEnter={showSectionInfo(sec.id)}
+                  onMouseLeave={() => setSectionInfo(null)}
+                  onBlur={() => setSectionInfo(null)}
+                  className={`flex min-h-10 shrink-0 items-center gap-1.5 border-r border-[#c3c3c3] px-3 text-sm whitespace-nowrap ${isActive ? "bg-[#3f74b5] font-bold text-white" : "bg-white text-[#1d5c8f] hover:bg-[#eef6fc]"}`}
+                >
+                  {sec.name} <Info size={14} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+
+          <div key={currentQuestionIndex} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {/* Scrolls away on phones, where height is short */}
+            <div className="shrink-0 bg-white md:sticky md:top-0 md:z-[5]">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[#c3c3c3] px-3 py-1.5 text-xs">
+                <span>
+                  Marks for correct answer <strong className="text-[#2a7010]">{currentQ.marks || 1}</strong> | Negative Marks <strong className="text-[#b01818]">{currentQ.negativeMarks ?? 0.25}</strong>
+                </span>
+                {/* Buttons, not a dropdown: an open dropdown can take focus away and set off a warning */}
+                <span role="group" aria-label="Question language" className="flex items-center">
+                  <span className="mr-2">View in :</span>
+                  {[["en", "English"], ["hi", "हिन्दी"]].map(([code, label]) => (
+                    <button
+                      key={code}
+                      type="button"
+                      lang={code}
+                      aria-pressed={lang === code}
+                      onClick={() => setLang(code)}
+                      className={`-ml-px min-h-7 border border-[#a9a9a9] px-2.5 ${lang === code ? "bg-[#3f74b5] font-bold text-white" : "bg-white"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
               </div>
+
+              <h2 className="shrink-0 border-b border-[#c3c3c3] px-3 py-2 text-base font-bold">Question No. {currentQuestionIndex + 1}</h2>
+            </div>
+            <div className="relative shrink-0 grow px-3 py-4 sm:px-5">
+              <ExamWatermark name={user?.name || "Student"} roll={rollCode} />
+              <div className="relative max-w-4xl">
+                {lang === "hi" && !hasHindi(currentQ) && (
+                  <p className="mb-3 text-xs text-[#555]">यह प्रश्न केवल अंग्रेज़ी में उपलब्ध है।</p>
+                )}
+                <p id="exam-question" className="text-base leading-7 break-words whitespace-pre-line">{textOf(currentQ)}</p>
+
+                {currentQ.imageUrl && (
+                  <img src={currentQ.imageUrl} alt={`Diagram for Question ${currentQuestionIndex + 1}`} className="mt-4 max-h-72 w-auto object-contain" />
+                )}
+
+                <AiExamNotice />
+
+                {isTyped ? (
+                  <div>
+                    <label htmlFor="take-test-field-1" className="mb-1.5 block text-sm">Type your answer:</label>
+                    <input
+                      id="take-test-field-1"
+                      type="text"
+                      autoComplete="off"
+                      value={selectedAnswers[currentQuestionIndex] ?? ""}
+                      onChange={(e) => handleTextAnswerChange(e.target.value)}
+                      className="h-11 w-full max-w-xs border border-[#8a8a8a] bg-white px-3 text-base"
+                    />
+                  </div>
+                ) : (
+                  <div role="radiogroup" aria-labelledby="exam-question">
+                    {qOptions?.map((option, optIdx) => (
+                      <label key={optIdx} className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-base leading-7">
+                        <input
+                          type="radio"
+                          name={`question-${currentQuestionIndex}`}
+                          checked={selectedAnswers[currentQuestionIndex] === optIdx}
+                          onChange={() => handleSelectOption(optIdx)}
+                          className="mt-1.5 h-4 w-4 shrink-0 accent-[#0a6ebd]"
+                        />
+                        <span className="min-w-0 break-words">{option}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="shrink-0 border-t border-[#c3c3c3] bg-white px-3 py-2.5">
+            {saveError && (
+              <p role="alert" className="mb-2 border border-[#d9a0a0] bg-[#fdf0f0] px-3 py-2 text-xs text-[#8f1414]">
+                Latest answers not saved. {saveError} Keep this page open.
+              </p>
             )}
-          </div>
-
-          {/* TCS iON 5-State Palette Legend */}
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 space-y-2.5">
-            <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Question Palette Summary
-            </h4>
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-md bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                  {answeredOnlyCount}
-                </span>
-                <span className="text-slate-600 dark:text-slate-400">Answered</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-md bg-red-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                  {notAnsweredCount}
-                </span>
-                <span className="text-slate-600 dark:text-slate-400">Not Answered</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 flex items-center justify-center text-[10px] font-bold border border-slate-300 dark:border-slate-700 shrink-0">
-                  {notVisitedCount}
-                </span>
-                <span className="text-slate-600 dark:text-slate-400">Not Visited</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                  {markedOnlyCount}
-                </span>
-                <span className="text-slate-600 dark:text-slate-400">Marked Review</span>
-              </div>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+              <button type="button" onClick={handleMarkForReviewAndNext} className="cbt-btn max-sm:px-1">Mark for Review &amp; Next</button>
+              <button type="button" onClick={handleClearResponse} className="cbt-btn">Clear Response</button>
+              <button
+                type="button"
+                onClick={() => jumpToQuestion(currentQuestionIndex - 1)}
+                disabled={currentQuestionIndex === 0}
+                className="cbt-btn sm:ml-auto"
+              >
+                Previous
+              </button>
+              <button type="button" onClick={handleSaveAndNext} className="cbt-btn cbt-btn-primary sm:px-6">Save &amp; Next</button>
             </div>
-            <div className="flex items-center gap-2 text-[11px] font-bold pt-0.5">
-              <span className="relative w-5 h-5 rounded-full bg-purple-700 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                {answeredMarkedCount}
-                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 border border-white"></span>
-              </span>
-              <span className="text-slate-600 dark:text-slate-400">
-                Answered &amp; Marked <span className="text-[10px] text-emerald-600 dark:text-emerald-400">(Evaluated)</span>
-              </span>
+          </div>
+        </div>
+
+        {isPaletteOpenMobile && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setIsPaletteOpenMobile(false)} />}
+
+        {/* Right: candidate and question palette */}
+        <div
+          className={`w-[272px] shrink-0 flex-col border-l border-[#363636] bg-white ${isPaletteOpenMobile ? "flex max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:z-40" : "max-md:hidden"} ${paletteHidden ? "md:hidden" : "md:flex"}`}
+        >
+          <button type="button" onClick={() => setIsPaletteOpenMobile(false)} className="flex min-h-11 shrink-0 items-center justify-between bg-[#363636] px-3 text-sm text-white md:hidden">
+            Close <X size={18} aria-hidden="true" />
+          </button>
+
+          <div className="flex shrink-0 items-center gap-3 p-2.5">
+            <div className="relative flex h-20 w-24 shrink-0 items-center justify-center overflow-hidden border border-[#c3c3c3] bg-[#f4f8fa]">
+              <CandidatePhoto user={user} />
+              <video ref={videoRef} autoPlay playsInline muted className={`absolute inset-0 h-full w-full -scale-x-100 object-cover ${cameraStream ? "" : "hidden"}`} />
+            </div>
+            <div className="min-w-0 text-xs leading-snug">
+              <p className="text-sm font-bold break-words">{user?.name || "Student"}</p>
+              <p className="break-words">Roll No: {rollCode}</p>
+              <p className={`mt-1 ${cameraError ? "text-[#b01818]" : "text-[#2a7010]"}`}>{cameraStream ? "Camera on" : cameraError ? "Camera off" : "Starting camera..."}</p>
+              {warningCount > 0 && <p className="font-bold text-[#b01818]">Warnings: {warningCount} / {maxWarnings}</p>}
             </div>
           </div>
 
-          {/* Section / All Question Palette Grid */}
-          <div className="p-4 flex-1 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {paletteScope === "section" ? activeSectionObj?.name : "All Sections"}
-              </span>
-              <div className="inline-flex rounded-lg bg-slate-200/70 dark:bg-slate-800 p-0.5 text-[10px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => setPaletteScope("section")}
-                  className={`px-2 py-0.5 rounded-md transition ${paletteScope === "section" ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500"}`}
-                >
-                  Part
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaletteScope("all")}
-                  className={`px-2 py-0.5 rounded-md transition ${paletteScope === "all" ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500"}`}
-                >
-                  All
-                </button>
-              </div>
-            </div>
+          <div className="shrink-0 border-t border-[#363636] p-2.5">
+            <StatusLegend counts={countStatuses(paletteIndices, questionStatus)} />
+          </div>
 
-            <div className="grid grid-cols-5 gap-2">
+          <p className="shrink-0 bg-[#3f74b5] px-3 py-1.5 text-sm font-bold text-white">{activeSectionObj?.name}</p>
+          <div className="min-h-24 flex-1 overflow-y-auto bg-[#e5f4fc] p-2.5">
+            <p className="mb-2 text-xs font-bold">Choose a Question</p>
+            <div className="grid grid-cols-5 gap-1.5">
               {paletteIndices.map((idx) => {
                 const status = questionStatus[idx] || "not_visited";
                 const isCurrent = currentQuestionIndex === idx;
-
-                let bgClass = "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-lg";
-                if (status === "answered") bgClass = "bg-emerald-600 text-white shadow-xs rounded-lg";
-                else if (status === "not_answered") bgClass = "bg-red-500 text-white shadow-xs rounded-lg";
-                else if (status === "marked") bgClass = "bg-purple-600 text-white shadow-xs rounded-full";
-                else if (status === "answered_marked") bgClass = "bg-purple-700 text-white shadow-xs rounded-full relative";
-
                 return (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => jumpToQuestion(idx)}
-                    className={`h-9 font-bold text-xs flex items-center justify-center transition-all cursor-pointer ${bgClass} ${
-                      isCurrent ? "ring-2 ring-offset-1 ring-[#072167] dark:ring-white scale-105 z-10" : "hover:scale-102"
-                    }`}
+                    aria-current={isCurrent ? "true" : undefined}
+                    aria-label={`Question ${idx + 1}: ${EXAM_STATUSES.find((s) => s.id === status)?.label}`}
+                    className={`flex h-11 items-center justify-center border-2 ${isCurrent ? "border-[#0a6ebd] bg-white" : "border-transparent hover:border-[#9cc7e6]"}`}
                   >
-                    {idx + 1}
-                    {status === "answered_marked" && (
-                      <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white"></span>
-                    )}
+                    <StatusShape status={status}>{idx + 1}</StatusShape>
                   </button>
                 );
               })}
             </div>
           </div>
-
-          {/* Quick Submit inside palette */}
-          <div className="p-4 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => setShowSubmitModal(true)}
-              className="w-full py-3 rounded-xl bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-extrabold text-xs transition shadow-md flex items-center justify-center gap-2"
-            >
-              <Send size={14} /> Submit Final Test
-            </button>
+          <div className="shrink-0 bg-[#e5f4fc] px-2.5 pb-2.5 text-center">
+            <button type="button" onClick={() => setShowSubmitModal(true)} className="cbt-btn cbt-btn-primary w-32">Submit</button>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setPaletteHidden(!paletteHidden)}
+          aria-label={paletteHidden ? "Show question palette" : "Hide question palette"}
+          className={`absolute top-1/2 z-10 hidden h-12 w-4 -translate-y-1/2 items-center justify-center bg-black text-white md:flex ${paletteHidden ? "right-0" : "right-[272px]"}`}
+        >
+          {paletteHidden ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+        </button>
       </div>
 
-      {/* TCS iON Question Paper Modal */}
+      <footer className="hidden shrink-0 border-t border-[#c3c3c3] bg-[#ececec] py-1 text-center text-xs font-bold md:block"><BrandName /></footer>
+
+      {infoSection && (
+        <div className="pointer-events-none fixed z-20 w-64 border border-[#8a8a8a] bg-white p-3 shadow-lg max-md:hidden" style={{ left: sectionInfo.left, top: sectionInfo.top }}>
+          <p className="mb-2 text-xs font-bold">{infoSection.name}</p>
+          <StatusLegend counts={countStatuses(infoSection.questionIndices, questionStatus)} />
+        </div>
+      )}
+
       {showQuestionPaperModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowQuestionPaperModal(false)}>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full max-h-[82vh] flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-base font-black text-[#07162c] dark:text-white flex items-center gap-2">
-                <FileText size={16} className="text-[#991b1b]" /> Complete Question Paper ({activeSectionObj?.name})
-              </h3>
-              <button type="button" onClick={() => setShowQuestionPaperModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="p-6 overflow-y-auto space-y-4 text-xs">
-              {test.questions.map((q, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#072167] dark:text-blue-400">Q{idx + 1}. ({q.sectionName})</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowQuestionPaperModal(false);
-                        jumpToQuestion(idx);
-                      }}
-                      className="text-[11px] font-bold text-[#991b1b] hover:underline"
-                    >
-                      Jump to Question &rarr;
-                    </button>
-                  </div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{q.question}</p>
+        <ExamWindow title="Question Paper" onClose={() => setShowQuestionPaperModal(false)}>
+          <ol className="space-y-4 text-sm">
+            {test.questions.map((q, idx) => (
+              <li key={idx} className="border-b border-[#d5d5d5] pb-4 last:border-b-0">
+                {test.questions[idx - 1]?.sectionName !== q.sectionName && (
+                  <h3 className="mb-3 bg-[#3f74b5] px-3 py-1.5 font-bold text-white">{q.sectionName}</h3>
+                )}
+                <div className="flex items-baseline gap-2">
+                  <strong className="shrink-0">Q.{idx + 1}</strong>
+                  <p className="min-w-0 flex-1 leading-6 break-words whitespace-pre-line">{textOf(q)}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQuestionPaperModal(false);
+                      jumpToQuestion(idx);
+                    }}
+                    className="shrink-0 px-1 text-[#0a5f9e] underline"
+                  >
+                    Open
+                  </button>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
+                <AiExamNotice compact />
+              </li>
+            ))}
+          </ol>
+        </ExamWindow>
       )}
 
-      {/* TCS iON Instructions Modal */}
       {showInstructionsModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowInstructionsModal(false)}>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-black text-[#07162c] dark:text-white flex items-center gap-2">
-                <Info size={16} className="text-[#072167]" /> CBT Examination Instructions
-              </h3>
-              <button type="button" onClick={() => setShowInstructionsModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
-                <X size={18} />
-              </button>
-            </div>
-            <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-2 leading-relaxed">
-              <li>1. Questions marked <strong>Answered</strong> (Green) and <strong>Answered &amp; Marked for Review</strong> (Purple with green dot) are both evaluated.</li>
-              <li>2. Questions only <strong>Marked for Review</strong> without saving an option are not evaluated.</li>
-              <li>3. Your responses are automatically synced to the GPA exam database every few seconds and upon clicking <strong>Save &amp; Next</strong>.</li>
-              <li>4. Tab switching or minimizing the browser triggers an AI proctoring warning (3 warnings auto-submit the exam).</li>
-            </ul>
-          </div>
-        </div>
+        <ExamWindow title="Instructions" onClose={() => setShowInstructionsModal(false)}>
+          <GeneralInstructions duration={test.duration || 120} />
+          <p className="mt-4 text-sm leading-relaxed">
+            <strong>Exam rules: </strong>
+            {isProctored ? `Stay in full screen. Leaving it, reloading, switching tabs or apps, screenshot keys, printing and developer tools each give a warning. Warning ${maxWarnings} submits the exam.` : "Full screen is not required for this test."}
+          </p>
+        </ExamWindow>
       )}
 
-      {/* Submit Confirmation Modal (TCS Section-Wise Table) */}
       {showSubmitModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-5">
-            <div className="text-center">
-              <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-500/20 text-[#991b1b] dark:text-red-400 flex items-center justify-center mx-auto mb-3">
-                <Send size={22} />
-              </div>
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">Exam Submission Summary</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Review your section-wise question summary before locking your final submission.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-xs">
-              <table className="w-full text-left">
-                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
-                  <tr>
-                    <th className="px-3 py-2">Section</th>
-                    <th className="px-2 py-2 text-center">Qs</th>
-                    <th className="px-2 py-2 text-center text-emerald-600">Ans</th>
-                    <th className="px-2 py-2 text-center text-purple-600">Rev</th>
-                    <th className="px-2 py-2 text-center text-red-600">Unans</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {sections.map((sec) => {
-                    const ans = sec.questionIndices.filter((i) => questionStatus[i] === "answered" || questionStatus[i] === "answered_marked").length;
-                    const rev = sec.questionIndices.filter((i) => questionStatus[i] === "marked").length;
-                    const unans = sec.questionsCount - ans - rev;
-                    return (
-                      <tr key={sec.id}>
-                        <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-200">{sec.partLabel}: {sec.name}</td>
-                        <td className="px-2 py-2 text-center font-mono">{sec.questionsCount}</td>
-                        <td className="px-2 py-2 text-center font-mono font-bold text-emerald-600">{ans}</td>
-                        <td className="px-2 py-2 text-center font-mono font-bold text-purple-600">{rev}</td>
-                        <td className="px-2 py-2 text-center font-mono font-bold text-red-600">{Math.max(0, unans)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs font-bold">
-              <span className="text-slate-500">Remaining Time:</span>
-              <span className="font-mono text-slate-900 dark:text-white">{formatTime(timeLeft)}</span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowSubmitModal(false)}
-                className="flex-1 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 transition"
-              >
-                Cancel &amp; Resume
+        <ExamWindow title="Exam Summary" onClose={() => setShowSubmitModal(false)}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-center text-xs">
+              <thead>
+                <tr className="bg-[#e5f4fc]">
+                  {["Section Name", "No. of Questions", "Answered", "Not Answered", "Marked for Review", "Answered & Marked for Review (will be considered for evaluation)", "Not Visited"].map((name) => (
+                    <th key={name} scope="col" className="border border-[#a9a9a9] px-2 py-2 font-bold">{name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sections.map((sec) => {
+                  const counts = countStatuses(sec.questionIndices, questionStatus);
+                  return (
+                    <tr key={sec.id}>
+                      <td className="border border-[#a9a9a9] px-2 py-2 text-left font-bold">{sec.name}</td>
+                      <td className="border border-[#a9a9a9] px-2 py-2">{sec.questionsCount}</td>
+                      <td className="border border-[#a9a9a9] px-2 py-2">{counts.answered}</td>
+                      <td className="border border-[#a9a9a9] px-2 py-2">{counts.not_answered}</td>
+                      <td className="border border-[#a9a9a9] px-2 py-2">{counts.marked}</td>
+                      <td className="border border-[#a9a9a9] px-2 py-2">{counts.answered_marked}</td>
+                      <td className="border border-[#a9a9a9] px-2 py-2">{counts.not_visited}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-5 text-center text-sm">
+            <p>Time Left : <strong className="tabular-nums">{formatTime(timeLeft)}</strong></p>
+            <p className="mt-2">Are you sure you want to submit the exam? You cannot change your answers after this.</p>
+            <div className="mt-4 flex justify-center gap-3">
+              <button type="button" disabled={isSubmitting} onClick={() => handleSubmitTest(false)} className="cbt-btn w-28">
+                {isSubmitting ? "Submitting..." : "Yes"}
               </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => handleSubmitTest(false)}
-                className="flex-1 py-3 rounded-xl bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold text-xs transition shadow-lg disabled:opacity-60"
-              >
-                {isSubmitting ? "Submitting..." : "Yes, Submit Final Test"}
-              </button>
+              <button type="button" onClick={() => setShowSubmitModal(false)} className="cbt-btn cbt-btn-primary w-28">No</button>
             </div>
           </div>
+        </ExamWindow>
+      )}
+
+      {blockedNotice && (
+        <div role="status" className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 bg-[#222] px-4 py-3 text-center text-sm text-white shadow-lg">
+          This action is turned off during the exam.
         </div>
       )}
 
-      {/* Anti-Cheating Warning Modal */}
+      {/* Hides the questions while the student is outside the exam window. Stays before the two alerts below, so they show on top. */}
+      {covered && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#363636] p-6 text-center text-white">
+          <ShieldAlert size={36} className="text-[#f7e64c]" aria-hidden="true" />
+          <p className="text-lg font-bold">Questions are hidden</p>
+          <p className="max-w-sm text-sm">
+            {outsideFullscreen ? "Go back to full screen to continue. Your time is still running." : "Click here to come back to the exam. Your time is still running."}
+          </p>
+          {outsideFullscreen && (
+            <button type="button" onClick={requestFullscreen} className="cbt-btn cbt-btn-primary">Return to full screen</button>
+          )}
+        </div>
+      )}
+
+      {submitError && (
+        <ExamAlert title="Your test was not submitted">
+          <p>{submitError.message} Your answers are still on this page, so keep it open.</p>
+          <button type="button" onClick={() => handleSubmitTest(false, submitError.violationTerminated)} className="cbt-btn cbt-btn-primary mt-4">Submit again</button>
+        </ExamAlert>
+      )}
+
       {showWarningModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-red-500/50 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-red-600/20 text-red-500 flex items-center justify-center mx-auto border border-red-500/30">
-              <ShieldAlert size={32} />
-            </div>
-            <h3 className="text-lg font-black text-white">Proctoring Security Warning</h3>
-            <p className="text-xs text-slate-300 font-medium leading-relaxed">{warningMessage}</p>
-            <div className="p-3 rounded-xl bg-red-950/60 border border-red-800 text-red-400 text-xs font-bold">
-              Warning {warningCount} of 3 • 3rd Warning terminates examination
-            </div>
-            {warningCount < 3 ? (
-              <button
-                type="button"
-                onClick={() => setShowWarningModal(false)}
-                className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs transition shadow-lg shadow-red-600/30"
-              >
-                I Understand &amp; Return to Exam
-              </button>
-            ) : (
-              <div className="text-xs text-red-400 font-bold animate-pulse">
-                Maximum violation limit exceeded. Terminating and submitting attempt...
-              </div>
-            )}
-          </div>
-        </div>
+        <ExamAlert title="Warning">
+          <p>{warningMessage}</p>
+          <p className="mt-3 font-bold text-[#a31515]">Warning {warningCount} of {maxWarnings}. The exam is submitted at warning {maxWarnings}.</p>
+          {warningCount < maxWarnings ? (
+            <button
+              type="button"
+              onClick={() => {
+                setShowWarningModal(false);
+                if (outsideFullscreen) requestFullscreen();
+              }}
+              className="cbt-btn cbt-btn-primary mt-4"
+            >
+              I understand, return to exam
+            </button>
+          ) : (
+            <p className="mt-3 text-[#a31515]">You have reached the last warning. Your exam is being submitted...</p>
+          )}
+        </ExamAlert>
       )}
-    </div>
+    </main>
   );
 }

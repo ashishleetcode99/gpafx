@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 export default function NotFound() {
-    return (<div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-6 text-center">
+    return (<main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-6 text-center">
       <div>
         <SearchX size={40} className="mx-auto text-red-500 mb-4"/>
         <h1 className="text-xl font-black text-slate-900 dark:text-white">Page Not Found</h1>
@@ -11,5 +11,5 @@ export default function NotFound() {
           Back to Home
         </Link>
       </div>
-    </div>);
+    </main>);
 }

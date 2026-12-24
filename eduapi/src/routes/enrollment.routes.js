@@ -8,7 +8,7 @@ const router = Router();
 router.get('/', requireAuth, enrollmentController.getEnrollments);
 router.get('/status', requireAuth, enrollmentController.getEnrollmentStatus);
 router.post('/submit-payment', requireAuth, enrollmentController.submitPayment);
-router.post('/', requireAuth, enrollmentController.createEnrollment);
+router.post('/', requireAuth, requireRole('admin'), enrollmentController.createEnrollment);
 router.patch('/:id/status', requireAuth, requireRole('admin'), enrollmentController.updateEnrollmentStatus);
 
 export default router;

@@ -131,6 +131,12 @@ export function sanitizeUser(user) {
   return safe;
 }
 
+/** The account behind a token, or null once a password reset has signed that session out. */
+function sessionUser(decoded) {
+  const user = db.getUserById(decoded.sub);
+  return user && decoded.iat >= (user.sessionsValidFrom || 0) ? user : null;
+}
+
 export function requireAuth(req, res, next) {
   const token = extractToken(req);
   const decoded = verifyToken(token);
@@ -141,11 +147,11 @@ export function requireAuth(req, res, next) {
     });
   }
 
-  const user = db.getUserById(decoded.sub);
+  const user = sessionUser(decoded);
   if (!user) {
     return res.status(401).json({
       success: false,
-      message: 'Session user not found.',
+      message: 'Session ended. Please sign in again.',
     });
   }
 
@@ -166,7 +172,7 @@ export function optionalAuth(req, _res, next) {
   const token = extractToken(req);
   const decoded = verifyToken(token);
   if (decoded) {
-    const user = db.getUserById(decoded.sub);
+    const user = sessionUser(decoded);
     if (user && !user.banned) {
       req.authUser = sanitizeUser(user);
     }

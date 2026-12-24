@@ -1,5 +1,6 @@
 "use client";
 
+import BrandName from "@/components/BrandName";
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -40,7 +41,7 @@ export default function AboutPage() {
     },
     {
       title: "Expert Faculty",
-      desc: "Led by Dr. Rajesh Kumar with dedicated doubt solving and mentorship.",
+      desc: "Experienced teachers with dedicated doubt solving and mentorship.",
       icon: Users2,
       color: "bg-rose-50 border-rose-100 text-rose-600 dark:bg-rose-950/60 dark:border-rose-900/60 dark:text-rose-400",
     },
@@ -96,7 +97,7 @@ export default function AboutPage() {
               {/* Top Pill Tag matching Reference Image */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-50/90 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-900/60 text-red-600 dark:text-red-400 text-xs font-black uppercase tracking-wider shadow-2xs">
                 <BookOpen size={13} className="text-red-600" />
-                <span>ABOUT <span className="text-[#072167] dark:text-[#1d4ed8]">GYAN</span> <span className="text-[#991b1b] dark:text-[#b91c1c]">PRAPTI ACADEMY</span></span>
+                <span>ABOUT <BrandName /></span>
               </div>
 
               {/* Main Headline with Red Accents matching Image 2 */}
@@ -110,8 +111,7 @@ export default function AboutPage() {
 
               {/* Description */}
               <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed font-normal">
-                <span className="font-semibold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
-                <span className="font-semibold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span> combines top faculty coaching, exam-grade CBT proctored
+                <BrandName className="font-semibold" /> combines top faculty coaching, exam-grade CBT proctored
                 practice, and dedicated YouTube lecture series to deliver an uncompromising
                 preparation standard for every aspirant across India.
               </p>
@@ -121,7 +121,7 @@ export default function AboutPage() {
                 {/* Red Button: Explore All Courses */}
                 <Link
                   href="/courses"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-black text-xs shadow-xl shadow-red-600/35 hover:scale-105 active:scale-95 transition-all"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-black text-xs shadow-xl shadow-slate-900/15 hover:scale-105 active:scale-95 transition-all"
                 >
                   <BookOpen size={15} />
                   <span>Explore All Courses</span>
@@ -154,8 +154,7 @@ export default function AboutPage() {
                 </div>
                 <div>
                   <div className="text-lg font-black tracking-tight">
-                    <span className="text-[#072167]">Gyan</span>{" "}
-                    <span className="text-[#991b1b]">Prapti Academy</span>
+                    <BrandName />
                   </div>
                   <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
                     Growing Your Dreams With Us
@@ -164,11 +163,11 @@ export default function AboutPage() {
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-left">
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
                     <div className="text-xs font-black text-slate-900 dark:text-white">Est. 2018</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Founded</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Founded</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
                     <div className="text-xs font-black text-slate-900 dark:text-white">4 Tracks</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Exam Paths</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Exam Paths</div>
                   </div>
                 </div>
               </div>
@@ -220,14 +219,14 @@ export default function AboutPage() {
         {/* ============================================================== */}
         {/* BOTTOM STATS STRIP (NATIVE KPI CARDS) */}
         {/* ============================================================== */}
-        <div className="mb-16 grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mb-16 grid grid-cols-1 min-[400px]:grid-cols-2 lg:grid-cols-4 gap-4">
           {statCards.map((card, idx) => {
             const StatIcons = [Users2, FileCheck, Video, Award];
             const StatIcon = StatIcons[idx] || Award;
             return (
               <div
                 key={idx}
-                className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4"
+                className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-3 sm:gap-4"
               >
                 <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200/70 dark:border-rose-900/50 text-[#991b1b] dark:text-rose-400 flex items-center justify-center shrink-0">
                   <StatIcon size={20} />
@@ -269,8 +268,7 @@ export default function AboutPage() {
               Our Mission
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Our mission at <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
-              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span> - GPA is to empower individuals to unlock their full potential by providing innovative and effective solutions for talent development. We believe that everyone has unique abilities and strengths, and by harnessing and maximizing these talents, individuals can achieve exceptional outcomes.
+              Our mission at <BrandName className="font-bold" /> - GPA is to empower individuals to unlock their full potential by providing innovative and effective solutions for talent development. We believe that everyone has unique abilities and strengths, and by harnessing and maximizing these talents, individuals can achieve exceptional outcomes.
             </p>
           </div>
         </div>
@@ -288,11 +286,9 @@ export default function AboutPage() {
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               A group of progressive educators founded{" "}
-              <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
-              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
+              <BrandName className="font-bold" />{" "}
               in 2018 after realizing the demand for an educational institution that gave character development and holistic learning first priority.{" "}
-              <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
-              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
+              <BrandName className="font-bold" />{" "}
               grew steadily over time and earned a reputation for both its innovative instructional strategies and outstanding academic performance. The institution extended its facilities and course offerings in response to rising demand for its programs.
             </p>
           </div>
@@ -306,8 +302,7 @@ export default function AboutPage() {
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               The academy places a strong emphasis on social, moral, and intellectual growth through holistic education, prioritizing structured instructional strategies, student-centered learning, and real-world knowledge application.{" "}
-              <span className="font-bold text-[#072167] dark:text-[#1d4ed8]">Gyan</span>{" "}
-              <span className="font-bold text-[#991b1b] dark:text-[#b91c1c]">Prapti Academy</span>{" "}
+              <BrandName className="font-bold" />{" "}
               brings together dedicated educators committed to providing comprehensive academic guidance, support services, and curated digital textbooks and study materials.
             </p>
           </div>
@@ -370,10 +365,10 @@ export default function AboutPage() {
                 className={`p-5 rounded-2xl border ${track.border} bg-white dark:bg-slate-900 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all space-y-3 block group`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-black text-sm text-slate-400 group-hover:text-red-500 transition-colors">
+                  <span className="font-mono font-black text-sm text-slate-500 dark:text-slate-400 group-hover:text-red-500 transition-colors">
                     {track.num}
                   </span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${track.badge}`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${track.badge}`}>
                     Verified Track
                   </span>
                 </div>
@@ -402,7 +397,7 @@ export default function AboutPage() {
               LEARNING ADVANTAGE
             </span>
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-              Why 45,000+ Aspirants Trust <span className="text-[#60a5fa]">Gyan</span> <span className="text-[#f87171]">Prapti Academy</span>
+              Why 45,000+ Aspirants Trust <BrandName />
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
               Purpose-engineered exam hall simulation, YouTube topic masterclasses, and verified shortcuts designed to maximize your rank in TCS &amp; NTA conducted examinations.
@@ -444,7 +439,7 @@ export default function AboutPage() {
           <div className="mt-10 text-center relative z-10">
             <Link
               href="/mock-tests"
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-black text-xs shadow-xl shadow-red-600/40 hover:scale-105 transition-all"
+              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-black text-xs shadow-xl shadow-slate-900/15 hover:scale-105 transition-all"
             >
               <span>Take Free Diagnostic Mock Test</span>
               <ArrowRight size={14} />
@@ -455,27 +450,27 @@ export default function AboutPage() {
         {/* ============================================================== */}
         {/* MOBILE APP SECTION (#mobile-app) */}
         {/* ============================================================== */}
-        <div id="mobile-app" className="mt-16 rounded-[32px] bg-gradient-to-r from-red-600 via-rose-600 to-red-700 text-white p-8 sm:p-12 shadow-xl shadow-red-600/20 relative overflow-hidden">
+        <div id="mobile-app" className="mt-16 rounded-[32px] bg-gradient-to-r from-sky-100 via-blue-50 to-sky-100 border border-sky-200 text-[#07162c] p-8 sm:p-12 shadow-xl shadow-slate-900/15 relative overflow-hidden">
           <div className="max-w-2xl space-y-4 relative z-10">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-sky-200 text-[#072167] text-xs font-bold uppercase tracking-wider">
               <Smartphone size={14} /> Official GPA Android &amp; iOS App
             </div>
             <h2 className="text-2xl sm:text-3xl font-black">
-              Carry <span className="text-white drop-shadow-md">Gyan</span> <span className="text-yellow-300">Prapti Academy</span> in Your Pocket
+              Carry <BrandName /> in Your Pocket
             </h2>
-            <p className="text-white/90 text-sm leading-relaxed">
+            <p className="text-slate-700 text-sm leading-relaxed">
               Experience uninterrupted mock exam simulations, instant notifications for new PDF notes, and offline revision videos on mobile. Our mobile applications are currently in staging rollout for Google Play and Apple App Store.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="/study-materials"
-                className="px-5 py-2.5 rounded-xl bg-white text-red-600 hover:bg-red-50 font-black text-xs transition shadow-md"
+                className="px-5 py-2.5 rounded-xl bg-[#072167] text-white hover:bg-[#07162c] font-black text-xs transition shadow-md"
               >
                 Access Web Platform
               </Link>
               <Link
                 href="/contact"
-                className="px-5 py-2.5 rounded-xl bg-red-800/60 hover:bg-red-800 text-white font-bold text-xs transition border border-white/20"
+                className="px-5 py-2.5 rounded-xl bg-white hover:bg-sky-50 text-[#072167] font-bold text-xs transition border border-[#072167]/30"
               >
                 Join Mobile Beta Waitlist
               </Link>
@@ -507,7 +502,7 @@ export default function AboutPage() {
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">Privacy Policy</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Gyan Prapti Academy values your confidentiality. We never sell, rent, or lease student profiles, contact credentials, or mock test results to third parties. All proctored camera telemetry is analyzed locally or on secure end-to-end encrypted servers.
+                <BrandName className="font-semibold" /> values your confidentiality. We never sell, rent, or lease student profiles, contact credentials, or mock test results to third parties. All proctored camera telemetry is analyzed locally or on secure end-to-end encrypted servers.
               </p>
             </div>
 
@@ -551,7 +546,7 @@ export default function AboutPage() {
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">Institutional Disclaimer</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Gyan Prapti Academy is an independent preparatory academy and online educational provider. We are not officially affiliated with, endorsed by, or representing the Union Public Service Commission (UPSC), Institute of Banking Personnel Selection (IBPS), or Ministry of Defence. All exam trademarks belong to their respective statutory bodies.
+                <BrandName className="font-semibold" /> is an independent preparatory academy and online educational provider. We are not officially affiliated with, endorsed by, or representing the Union Public Service Commission (UPSC), Institute of Banking Personnel Selection (IBPS), or Ministry of Defence. All exam trademarks belong to their respective statutory bodies.
               </p>
             </div>
           </div>

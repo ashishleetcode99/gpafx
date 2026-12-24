@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import * as mockTestController from '../controllers/mockTest.controller.js';
-import { requireAuth, requireRole, rateLimitTestRead, rateLimitTestSync, rateLimitTestSubmit } from '../middleware/auth.middleware.js';
+import { requireAuth, optionalAuth, requireRole, rateLimitTestRead, rateLimitTestSync, rateLimitTestSubmit } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-router.get('/', rateLimitTestRead, mockTestController.getMockTests);
+router.get('/', optionalAuth, rateLimitTestRead, mockTestController.getMockTests);
 router.post('/', requireAuth, requireRole('teacher', 'admin'), mockTestController.createMockTest);
 router.get('/history/:studentId', requireAuth, rateLimitTestRead, mockTestController.getStudentHistory);
-router.get('/:id', rateLimitTestRead, mockTestController.getMockTestById);
+router.get('/:id', optionalAuth, rateLimitTestRead, mockTestController.getMockTestById);
+router.post('/:id/start', requireAuth, rateLimitTestRead, mockTestController.startExam);
 router.get('/:id/session', requireAuth, rateLimitTestRead, mockTestController.getExamSession);
 router.post('/:id/session/sync', requireAuth, rateLimitTestSync, mockTestController.syncExamSession);
 router.post('/:id/submit', requireAuth, rateLimitTestSubmit, mockTestController.submitMockTest);

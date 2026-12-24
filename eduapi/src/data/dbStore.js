@@ -1,20 +1,26 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { fileURLToPath } from 'url';
 import * as seed from './seedData.js';
 import connectMongoDB from '../config/db.js';
+import { configuredPassword, initialPassword, RETIRED_PASSWORDS } from '../config/defaultPasswords.js';
 import {
   User,
   Course,
   MockTest,
   TestAttempt,
+  ExamSession,
   Enrollment,
   TeacherVideo,
   Note,
   MarqueeItem,
   ExamCategory,
   ContactMessage,
+  JobApplication,
+  Coupon,
+  TestimonialList,
   PaymentSettings,
   Notification,
   QuestionBankItem,
@@ -24,6 +30,16 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_FILE = path.resolve(__dirname, '../../data.json');
+
+const SEEDED_ACCOUNT_IDS = ['adm_1', 'tch_1', 'std_1'];
+
+function hashWithSalt(password, salt) {
+  return `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
+}
+
+const isMongoReady = () => mongoose.connection.readyState === 1;
+
+const newHash = (password) => hashWithSalt(password, crypto.randomBytes(16).toString('hex'));
 
 class DatabaseStore {
   constructor() {
@@ -86,6 +102,7 @@ class DatabaseStore {
         mockTests,
         enrollments,
         testAttempts,
+        examSessions,
         teacherVideos,
         notes,
         marquee,
@@ -94,13 +111,15 @@ class DatabaseStore {
         paymentSettingsDoc,
         questionBankDocs,
         examSettingsDoc,
-        notificationDocs
+        notificationDocs,
+        coupons
       ] = await Promise.all([
         User.find({}).lean(),
         Course.find({}).lean(),
         MockTest.find({}).lean(),
         Enrollment.find({}).lean(),
-        TestAttempt.find({}).lean(),
+        TestAttempt.find({}).sort({ submittedAt: -1 }).lean(), // newest first, like recordAttempt
+        ExamSession.find({}).lean(),
         TeacherVideo.find({}).lean(),
         Note.find({}).lean(),
         MarqueeItem.find({}).lean(),
@@ -109,7 +128,8 @@ class DatabaseStore {
         PaymentSettings.findOne({}).lean(),
         QuestionBankItem.find({}).lean(),
         ExamSettings.findOne({}).lean(),
-        Notification.find({}).lean()
+        Notification.find({}).lean(),
+        Coupon.find({}).lean()
       ]);
 
       if (users.length) this.data.users = users.map(stripMeta);
@@ -117,6 +137,11 @@ class DatabaseStore {
       if (mockTests.length) this.data.mockTests = mockTests.map(stripMeta);
       if (enrollments.length) this.data.enrollments = enrollments.map(stripMeta);
       if (testAttempts.length) this.data.testAttempts = testAttempts.map(stripMeta);
+      if (examSessions.length) {
+        // Skip a session whose attempt was already submitted but whose delete never reached MongoDB
+        this.data.examSessions = examSessions.map(stripMeta).filter(s => !testAttempts.some(a =>
+          a.testId === s.testId && a.studentId?.toLowerCase() === s.studentId && a.submittedAt >= s.startedAt));
+      }
       if (teacherVideos.length) this.data.teacherVideos = teacherVideos.map(stripMeta);
       if (notes.length) this.data.notes = notes.map(stripMeta);
       if (marquee.length) this.data.marquee = marquee.map(stripMeta);
@@ -127,7 +152,10 @@ class DatabaseStore {
       if (examSettingsDoc) this.data.examSettings = { teacherCanReleaseResults: Boolean(examSettingsDoc.teacherCanReleaseResults) };
       if (notificationDocs.length) this.data.notifications = notificationDocs.map(stripMeta);
 
+      if (coupons.length) this.data.coupons = coupons.map(stripMeta);
+
       this.save();
+      this.replaceRetiredPasswords();
       console.log(`✅ State synchronized with MongoDB Atlas! (${users.length} Users, ${courses.length} Courses, ${mockTests.length} Tests, ${questionBankDocs.length} QB Items)`);
     } catch (err) {
       console.warn('⚠️ MongoDB sync failed or deferred:', err.message);
@@ -148,41 +176,12 @@ class DatabaseStore {
     if (!this.data) {
       console.log('🌱 Seeding fresh database cache from seedData.js');
       this.data = {
-        users: [...seed.mockUsers],
-        courses: [...seed.mockCourses],
-        mockTests: [...seed.mockTestsData],
-        enrollments: [
-          {
-            id: "enr_1",
-            userId: "std_1",
-            courseId: "course_1",
-            enrolledAt: new Date(2026, 0, 1).toISOString(),
-            progress: 42,
-            status: "APPROVED",
-            studentName: "Ritika Singh",
-            studentEmail: "student@gpaacademy.in",
-            courseTitle: "UPSC CSAT Paper-II Comprehensive Strategy",
-            amount: 199900,
-            paymentMethod: "UPI_QR",
-            utrNumber: "UPI728391028301"
-          },
-          {
-            id: "enr_2",
-            userId: "std_1",
-            courseId: "course_2",
-            enrolledAt: new Date(2026, 0, 5).toISOString(),
-            progress: 18,
-            status: "APPROVED",
-            studentName: "Ritika Singh",
-            studentEmail: "student@gpaacademy.in",
-            courseTitle: "Campus Placement Aptitude & Coding Cracker",
-            amount: 149900,
-            paymentMethod: "UPI_QR",
-            utrNumber: "UPI582910394812"
-          }
-        ],
+        users: [...seed.initialUsers],
+        courses: [],
+        mockTests: [],
+        enrollments: [],
         paymentSettings: {
-          upiId: "gyanprapti@okaxis",
+          upiId: "7819868063@axl",
           payeeName: "Gyan Prapti Academy",
           qrImageUrl: "/images/payment-qr.jpg",
           instructions: "Scan QR using any UPI App (GPay, PhonePe, Paytm, BHIM). After payment, enter the 12-digit UTR / Reference ID below for instant admin verification."
@@ -190,16 +189,17 @@ class DatabaseStore {
         testAttempts: [],
         examSessions: [],
         questionBank: [],
-        teacherVideos: [...(seed.teacherAssignedVideos || [])],
-        notes: [...(seed.freeNotes || seed.mockNotes || [])],
-        marquee: [...(seed.defaultMarqueeItems || [])],
-        categories: [...(seed.defaultExamCategories || seed.examCategories || [])],
+        teacherVideos: [],
+        notes: [...seed.freeNotes],
+        marquee: [...seed.defaultMarqueeItems],
+        categories: [...seed.defaultExamCategories],
         contacts: [],
-        notifications: [...(seed.mockNotifications || [])]
+        notifications: [],
+        testimonials: []
       };
       this.save();
-    } else if (!this.data.notifications || !this.data.notifications.length) {
-      this.data.notifications = [...(seed.mockNotifications || [])];
+    } else if (!this.data.notifications) {
+      this.data.notifications = [];
       this.save();
     }
 
@@ -220,24 +220,36 @@ class DatabaseStore {
       let modified = false;
       this.data.users = this.data.users.map((u) => {
         if (!u.passwordHash) {
-          const defaultPass =
-            u.role === 'admin'
-              ? (process.env.INITIAL_ADMIN_PASSWORD || 'GpaAdmin@2026!')
-              : u.role === 'teacher'
-              ? (process.env.INITIAL_TEACHER_PASSWORD || 'GpaFaculty@2026!')
-              : (process.env.INITIAL_STUDENT_PASSWORD || 'GpaStudent@2026!');
-          const salt = crypto.randomBytes(16).toString('hex');
-          const derived = crypto.scryptSync(defaultPass, salt, 64).toString('hex');
           modified = true;
-          return { ...u, passwordHash: `${salt}:${derived}` };
+          return { ...u, passwordHash: newHash(initialPassword(u.role)) };
         }
         return u;
       });
       if (modified) this.save();
     }
+    this.replaceRetiredPasswords();
 
     // Connect and sync with MongoDB Atlas
-    this.syncFromMongoDB();
+    this.ready = this.syncFromMongoDB();
+  }
+
+  // Moves the seeded accounts off the old public passwords once INITIAL_*_PASSWORD is set.
+  // Passwords the owner has already changed are left alone.
+  replaceRetiredPasswords() {
+    for (const id of SEEDED_ACCOUNT_IDS) {
+      const user = this.data.users?.find((u) => u.id === id);
+      const [salt] = user?.passwordHash?.split(':') || [];
+      if (!salt) continue;
+      const usesRetired = RETIRED_PASSWORDS.some((p) => hashWithSalt(p, salt) === user.passwordHash);
+      if (!usesRetired) continue;
+      const replacement = configuredPassword(user.role);
+      if (replacement) {
+        this.updateUser(id, { passwordHash: newHash(replacement) });
+        console.log(`🔐 Replaced the default password of ${id}.`);
+      } else if (process.env.NODE_ENV === 'production') {
+        console.warn(`⚠️ ${id} cannot sign in: it still has the public default password. Set INITIAL_${user.role.toUpperCase()}_PASSWORD and restart.`);
+      }
+    }
   }
 
   save() {
@@ -396,6 +408,9 @@ class DatabaseStore {
       studentEmail: data.studentEmail || user?.email || (typeof data.userId === 'string' && data.userId.includes('@') ? data.userId : ''),
       studentPhone: data.studentPhone || user?.phone || '',
       courseTitle: data.courseTitle || course?.title || '',
+      listPrice: data.listPrice ?? data.amount ?? course?.price ?? 0,
+      discount: data.discount || 0,
+      couponCode: data.couponCode || '',
       amount: typeof data.amount === 'number' ? data.amount : (course?.price || 0),
       paymentMethod: data.paymentMethod || 'UPI_QR',
       utrNumber: data.utrNumber ? String(data.utrNumber).trim() : '',
@@ -473,6 +488,26 @@ class DatabaseStore {
     };
   }
 
+  // ================= COUPONS =================
+  getCoupons() { return this.data.coupons || []; }
+  getCouponByCode(code) { return this.getCoupons().find(c => c.code === code); }
+
+  addCoupon(coupon) {
+    this.data.coupons = [coupon, ...this.getCoupons()];
+    this.save();
+    Coupon.create(coupon).catch(e => console.error('MongoDB Coupon Insert error:', e.message));
+    return coupon;
+  }
+
+  updateCoupon(id, patch) {
+    const coupon = this.getCoupons().find(c => c.id === id);
+    if (!coupon) return null;
+    Object.assign(coupon, patch);
+    this.save();
+    Coupon.updateOne({ id }, { $set: patch }).catch(e => console.error('MongoDB Coupon Update error:', e.message));
+    return coupon;
+  }
+
   // ================= MOCK TESTS =================
   getMockTests() { return this.data.mockTests; }
   getMockTestById(id) { return this.data.mockTests.find(t => t.id === id || t.slug === id); }
@@ -522,9 +557,7 @@ class DatabaseStore {
   }
 
   recordAttempt(attempt) {
-    this.data.testAttempts = this.data.testAttempts.filter(
-      a => !(a.testId === attempt.testId && a.studentId === attempt.studentId)
-    );
+    // Earlier attempts stay: they count towards the attempt limit
     this.data.testAttempts.unshift(attempt);
 
     const test = this.getMockTestById(attempt.testId);
@@ -582,7 +615,42 @@ class DatabaseStore {
       this.data.examSessions.unshift(updated);
     }
     this.save();
+
+    if (isMongoReady()) {
+      ExamSession.findOneAndUpdate({ testId: updated.testId, studentId: normStudent }, { $set: { ...updated, studentId: normStudent } }, { upsert: true })
+        .catch(e => console.error('MongoDB ExamSession Update error:', e.message));
+    }
     return updated;
+  }
+
+  getOpenExamSessions() {
+    return (this.data.examSessions || []).filter((s) => s.status === 'IN_PROGRESS');
+  }
+
+  /**
+   * Takes an open session so that it can be graded once, even when two servers share the
+   * database. Returns the newest saved copy, or null when it is not ours to grade.
+   */
+  async claimExamSession(session) {
+    let newest = session;
+    if (this.mongoConnected) {
+      if (!isMongoReady()) return null; // tried again on the next round
+      const { testId, studentId, startedAt } = session;
+      const stored = await ExamSession.findOneAndDelete({ testId, studentId: studentId.trim().toLowerCase(), startedAt }).lean();
+      if (stored && stored.lastSyncedAt > (session.lastSyncedAt || '')) {
+        newest = { ...session, ...stored, studentId };
+      } else if (!stored) {
+        // Already submitted through another server
+        const done = await TestAttempt.exists({ testId, studentId: { $in: [studentId, studentId.toLowerCase()] }, submittedAt: { $gte: startedAt } });
+        if (done) newest = null;
+      }
+    }
+    // The student may have submitted or saved while the database was answering
+    const current = this.getExamSession(session.testId, session.studentId);
+    if (current?.startedAt !== session.startedAt) return null;
+    this.data.examSessions = this.data.examSessions.filter((s) => s !== current);
+    this.save();
+    return newest;
   }
 
   clearExamSession(testId, studentId) {
@@ -592,6 +660,11 @@ class DatabaseStore {
       (s) => !(s.testId === testId && String(s.studentId || '').trim().toLowerCase() === normStudent)
     );
     this.save();
+
+    if (isMongoReady()) {
+      ExamSession.deleteOne({ testId, studentId: normStudent })
+        .catch(e => console.error('MongoDB ExamSession Delete error:', e.message));
+    }
   }
 
   deleteAttemptById(attemptId) {
@@ -689,6 +762,11 @@ class DatabaseStore {
         negativeMarks: raw.negativeMarks !== undefined ? Number(raw.negativeMarks) : 0.25,
         explanation: raw.explanation || '',
         textHi: raw.textHi || raw.questionHi || '',
+        optionAHi: raw.optionAHi || raw.optionsHi?.[0] || '',
+        optionBHi: raw.optionBHi || raw.optionsHi?.[1] || '',
+        optionCHi: raw.optionCHi || raw.optionsHi?.[2] || '',
+        optionDHi: raw.optionDHi || raw.optionsHi?.[3] || '',
+        explanationHi: raw.explanationHi || '',
         imageUrl: raw.imageUrl || '',
         source: raw.source || meta.source || 'manual',
         createdBy: raw.createdBy || meta.createdBy || 'tch_1',
@@ -759,7 +837,7 @@ class DatabaseStore {
   getPaymentSettings() {
     if (!this.data.paymentSettings) {
       this.data.paymentSettings = {
-        upiId: "gyanprapti@okaxis",
+        upiId: "7819868063@axl",
         payeeName: "Gyan Prapti Academy",
         qrImageUrl: "",
         instructions: "Scan QR using any UPI App (GPay, PhonePe, Paytm, BHIM). After payment, enter the 12-digit UTR / Reference ID below for instant admin verification."
@@ -807,43 +885,93 @@ class DatabaseStore {
     return items;
   }
 
-  // ================= CONTACTS =================
-  async addContactMessage(msg) {
-    const entry = { id: `msg_${Date.now()}`, ...msg, receivedAt: new Date().toISOString() };
-    this.data.contacts.unshift(entry);
-    this.save();
+  // ================= TESTIMONIALS =================
+  // MongoDB is read each time, so the homepage always shows the saved list.
+  async getTestimonials() {
+    await this.ready;
+    if (isMongoReady()) {
+      const saved = await TestimonialList.findOne({}).lean();
+      return saved ? saved.items : [];
+    }
+    if (process.env.NODE_ENV === 'production') throw new Error('Database is not connected');
+    return this.data.testimonials || [];
+  }
 
-    try {
+  /**
+   * Saves change(list), one change at a time so that two quick edits cannot undo each other.
+   * Returns false when `change` returns null (nothing to change); throws when it was not stored.
+   */
+  changeTestimonials(change) {
+    const run = async () => {
+      const items = change(await this.getTestimonials());
+      if (!items) return false;
+      if (isMongoReady()) {
+        await TestimonialList.updateOne({}, { $set: { items } }, { upsert: true });
+      } else if (process.env.NODE_ENV === 'production') {
+        throw new Error('Database is not connected');
+      }
+      this.data.testimonials = items;
+      this.save();
+      return true;
+    };
+    // The next change runs whether or not the one before it was stored
+    this.testimonialChange = (this.testimonialChange || Promise.resolve()).then(run, run);
+    return this.testimonialChange;
+  }
+
+  // ================= CONTACTS =================
+  // Throws when the message could not be stored, so the sender is never told otherwise.
+  async addContactMessage(msg) {
+    const entry = { id: `msg_${crypto.randomUUID()}`, ...msg, receivedAt: new Date().toISOString() };
+
+    if (isMongoReady()) {
       await ContactMessage.create(entry);
-    } catch (err) {
-      console.error('MongoDB Contact Insert error:', err.message);
+    } else if (process.env.NODE_ENV === 'production') {
+      // data.json does not survive a restart on the server
+      throw new Error('Database is not connected');
     }
 
+    this.data.contacts.unshift(entry);
+    this.save();
     return entry;
   }
   getContactMessages() { return this.data.contacts; }
 
+  // ================= JOB APPLICATIONS =================
+  // MongoDB only: resumes are private and must not end up in data.json.
+  async addJobApplication(application) {
+    if (!isMongoReady()) throw new Error('Database is not connected');
+    const entry = { id: `app_${crypto.randomUUID()}`, ...application, receivedAt: new Date().toISOString() };
+    await JobApplication.create(entry);
+    return entry.id;
+  }
+
+  async getJobApplications() {
+    if (!isMongoReady()) throw new Error('Database is not connected');
+    return JobApplication.find({}, { resume: 0, _id: 0, __v: 0 }).sort({ receivedAt: -1 }).lean();
+  }
+
+  async getJobApplicationWithResume(id) {
+    if (!isMongoReady()) throw new Error('Database is not connected');
+    return JobApplication.findOne({ id });
+  }
+
+  deleteNote(id) {
+    const idx = this.data.notes.findIndex(n => n.id === id);
+    if (idx === -1) return null;
+    const [removed] = this.data.notes.splice(idx, 1);
+    this.save();
+    Note.deleteOne({ id }).catch(e => console.error('MongoDB Note Delete error:', e.message));
+    return removed;
+  }
+
   // ================= NOTIFICATIONS (MNC ARCHITECTURE) =================
-  getNotifications({ role = 'all', userId, category } = {}) {
+  getNotifications() {
     if (!this.data.notifications) {
-      this.data.notifications = [...(seed.mockNotifications || [])];
+      this.data.notifications = [];
       this.save();
     }
-    return this.data.notifications.filter(n => {
-      // Role / Audience match:
-      const matchesAudience = n.targetAudience === 'all' ||
-        (role && n.targetAudience === role) ||
-        (role === 'admin') || // Admin monitors all alerts
-        (userId && (n.targetAudience === userId || n.userId === userId));
-
-      if (!matchesAudience) return false;
-
-      // Category filter:
-      if (category && category !== 'all' && n.category !== category) {
-        return false;
-      }
-      return true;
-    }).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return [...this.data.notifications].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
 
   createNotification(notif) {
@@ -853,7 +981,10 @@ class DatabaseStore {
       title: notif.title || "New Notification",
       message: notif.message || "",
       category: notif.category || "classes",
-      targetAudience: notif.targetAudience || "all",
+      // 'user' reaches only userId; with a courseId, only students of that course
+      targetAudience: notif.userId ? 'user' : notif.targetAudience || "all",
+      userId: notif.userId || null,
+      courseId: notif.courseId || null,
       senderRole: notif.senderRole || "admin",
       senderName: notif.senderName || "GPA Official",
       priority: notif.priority || "normal",
@@ -882,24 +1013,13 @@ class DatabaseStore {
     return notif;
   }
 
-  markAllNotificationsRead(userId, role) {
-    if (!this.data.notifications) return 0;
-    let count = 0;
-    this.data.notifications.forEach(n => {
-      const matches = n.targetAudience === 'all' || (role && n.targetAudience === role) || (userId && n.targetAudience === userId) || role === 'admin';
-      if (matches) {
-        if (!n.readBy) n.readBy = [];
-        if (userId && !n.readBy.includes(userId)) {
-          n.readBy.push(userId);
-          count++;
-        }
-      }
-    });
+  markAllNotificationsRead(userId, ids) {
+    const unread = this.getNotifications().filter(n => ids.includes(n.id) && !n.readBy?.includes(userId));
+    unread.forEach(n => { n.readBy = [...(n.readBy || []), userId]; });
     this.save();
-    if (userId) {
-      Notification.updateMany({}, { $addToSet: { readBy: userId } }).catch(e => {});
-    }
-    return count;
+    Notification.updateMany({ id: { $in: unread.map(n => n.id) } }, { $addToSet: { readBy: userId } })
+      .catch(e => console.error('MongoDB Notification Update error:', e.message));
+    return unread.length;
   }
 
   deleteNotification(id) {

@@ -1,3 +1,4 @@
+import BrandName from "@/components/BrandName";
 import Link from "next/link";
 import {
   Users,
@@ -21,6 +22,7 @@ import {
   RotateCcw,
   Lock,
   AlertCircle,
+  Sprout,
 } from "lucide-react";
 import { GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
 
@@ -154,7 +156,7 @@ export default function Footer() {
           <div className="lg:col-span-4 space-y-4">
             {/* GPA Official Logo Header */}
             <Link href="/" className="inline-flex items-center gap-3 group">
-              <div className="w-12 h-12 rounded-full overflow-hidden bg-white p-0.5 shadow-md shadow-red-950/40 flex items-center justify-center border border-red-400/30 group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-white p-0.5 shadow-md shadow-slate-900/15 flex items-center justify-center border border-red-400/30 group-hover:scale-105 transition-transform">
                 <img
                   src="/gpa-logo-clean.png"
                   alt="GPA Official Crest"
@@ -163,10 +165,10 @@ export default function Footer() {
               </div>
               <div>
                 <span className="block text-xl font-black tracking-tight leading-tight">
-                  <span className="text-[#60a5fa]">G</span><span className="text-[#f87171]">PA</span>
+                  <BrandName short />
                 </span>
                 <span className="block text-[11px] font-bold tracking-wide">
-                  <span className="text-[#60a5fa]">Gyan</span> <span className="text-[#f87171]">Prapti Academy</span>
+                  <BrandName />
                 </span>
               </div>
             </Link>
@@ -188,7 +190,7 @@ export default function Footer() {
                   >
                     {badge.icon}
                   </div>
-                  <span className="text-[9px] text-slate-300 font-semibold leading-tight line-clamp-2">
+                  <span className="text-[11px] text-slate-300 font-semibold leading-tight line-clamp-2">
                     {badge.label}
                   </span>
                 </div>
@@ -215,20 +217,20 @@ export default function Footer() {
           {/* Column 2: Platform Links (lg:col-span-2.5 -> lg:col-span-3) */}
           <div className="lg:col-span-3 space-y-3">
             <div>
-              <h3 className="text-sm font-extrabold text-white tracking-wide">
+              <h2 className="text-sm font-extrabold text-white tracking-wide">
                 Platform
-              </h3>
+              </h2>
               <div className="w-5 h-0.5 bg-red-500 mt-1 rounded-full" />
             </div>
 
-            <ul className="space-y-2 pt-0.5">
+            <ul className="space-y-1 pt-0.5">
               {platformLinks.map((link, idx) => {
                 const IconComponent = link.icon;
                 return (
                   <li key={idx}>
                     <Link
                       href={link.href}
-                      className="group flex items-center justify-between text-xs text-slate-300 hover:text-white font-medium transition-colors py-0.5"
+                      className="group flex items-center justify-between text-xs text-slate-300 hover:text-white font-medium transition-colors py-1"
                     >
                       <span className="flex items-center gap-2">
                         <IconComponent
@@ -241,7 +243,7 @@ export default function Footer() {
                       </span>
                       <ChevronRight
                         size={12}
-                        className="text-slate-500 group-hover:text-white transition-all opacity-80 group-hover:translate-x-0.5"
+                        className="text-slate-400 group-hover:text-white transition-all opacity-80 group-hover:translate-x-0.5"
                       />
                     </Link>
                   </li>
@@ -253,20 +255,20 @@ export default function Footer() {
           {/* Column 3: Company Links (lg:col-span-2.5 -> lg:col-span-2) */}
           <div className="lg:col-span-2 space-y-3">
             <div>
-              <h3 className="text-sm font-extrabold text-white tracking-wide">
+              <h2 className="text-sm font-extrabold text-white tracking-wide">
                 Company
-              </h3>
+              </h2>
               <div className="w-5 h-0.5 bg-red-500 mt-1 rounded-full" />
             </div>
 
-            <ul className="space-y-2 pt-0.5">
+            <ul className="space-y-1 pt-0.5">
               {companyLinks.map((link, idx) => {
                 const IconComponent = link.icon;
                 return (
                   <li key={idx}>
                     <Link
                       href={link.href}
-                      className="group flex items-center justify-between text-xs text-slate-300 hover:text-white font-medium transition-colors py-0.5"
+                      className="group flex items-center justify-between text-xs text-slate-300 hover:text-white font-medium transition-colors py-1"
                     >
                       <span className="flex items-center gap-2">
                         <IconComponent
@@ -279,7 +281,7 @@ export default function Footer() {
                       </span>
                       <ChevronRight
                         size={12}
-                        className="text-slate-500 group-hover:text-white transition-all opacity-80 group-hover:translate-x-0.5"
+                        className="text-slate-400 group-hover:text-white transition-all opacity-80 group-hover:translate-x-0.5"
                       />
                     </Link>
                   </li>
@@ -291,20 +293,20 @@ export default function Footer() {
           {/* Column 4: Legal Links (lg:col-span-3) */}
           <div className="lg:col-span-3 space-y-3">
             <div>
-              <h3 className="text-sm font-extrabold text-white tracking-wide">
+              <h2 className="text-sm font-extrabold text-white tracking-wide">
                 Legal
-              </h3>
+              </h2>
               <div className="w-5 h-0.5 bg-red-500 mt-1 rounded-full" />
             </div>
 
-            <ul className="space-y-2 pt-0.5">
+            <ul className="space-y-1 pt-0.5">
               {legalLinks.map((link, idx) => {
                 const IconComponent = link.icon;
                 return (
                   <li key={idx}>
                     <Link
                       href={link.href}
-                      className="group flex items-center justify-between text-xs text-slate-300 hover:text-white font-medium transition-colors py-0.5"
+                      className="group flex items-center justify-between text-xs text-slate-300 hover:text-white font-medium transition-colors py-1"
                     >
                       <span className="flex items-center gap-2">
                         <IconComponent
@@ -317,7 +319,7 @@ export default function Footer() {
                       </span>
                       <ChevronRight
                         size={12}
-                        className="text-slate-500 group-hover:text-white transition-all opacity-80 group-hover:translate-x-0.5"
+                        className="text-slate-400 group-hover:text-white transition-all opacity-80 group-hover:translate-x-0.5"
                       />
                     </Link>
                   </li>
@@ -332,14 +334,14 @@ export default function Footer() {
         <div className="pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-400 font-medium">
           {/* Left Laurel Crest Statement */}
           <div className="flex items-center gap-1.5 text-slate-300">
-            <span className="text-sm">🌿</span>
+            <Sprout size={14} className="text-emerald-400" aria-hidden="true" />
             <span>Building a brighter future for every aspirant.</span>
           </div>
 
           {/* Center Copyright */}
           <div className="text-center">
             &copy; {new Date().getFullYear()}{" "}
-            <span className="text-[#60a5fa] font-bold">Gyan</span> <span className="text-[#f87171] font-bold">Prapti Academy</span>. All rights reserved.
+            <BrandName className="font-bold" />. All rights reserved.
           </div>
 
           {/* Right: Made with Heart & Red Scroll to Top Button */}
@@ -355,7 +357,7 @@ export default function Footer() {
               type="button"
               onClick={scrollToTop}
               aria-label="Scroll to top"
-              className="w-8 h-8 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-md shadow-red-600/40 hover:scale-105 active:scale-95 transition-all"
+              className="w-8 h-8 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-md shadow-slate-900/15 hover:scale-105 active:scale-95 transition-all"
             >
               <ChevronUp size={16} strokeWidth={2.5} />
             </button>

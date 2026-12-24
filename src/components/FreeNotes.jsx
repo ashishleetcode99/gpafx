@@ -1,4 +1,5 @@
 "use client";
+import BrandName, { BrandText } from "@/components/BrandName";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
@@ -60,16 +61,16 @@ export default function FreeNotes() {
                   {thumb ? (<button type="button" onClick={() => handlePlayVideo(note)} aria-label={`Play ${note.title}`} className="relative aspect-video w-full overflow-hidden bg-slate-900 cursor-pointer block text-left">
                       <img src={thumb} alt={note.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"/>
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-center justify-center">
-                        <div className="w-12 h-12 rounded-full bg-red-600 text-white flex items-center justify-center shadow-xl shadow-red-600/50 transform group-hover:scale-110 transition-all duration-300">
+                        <div className="w-12 h-12 rounded-full bg-red-600 text-white flex items-center justify-center shadow-xl shadow-slate-900/15 transform group-hover:scale-110 transition-all duration-300">
                           <Play size={20} className="ml-1" fill="white"/>
                         </div>
                       </div>
 
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-                        <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/70 backdrop-blur-md text-white border border-white/20">
+                        <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-black/70 backdrop-blur-md text-white border border-white/20">
                           {note.category || "Video Lecture"}
                         </span>
-                        <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-600 text-white shadow-md">
+                        <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-red-600 text-white shadow-md">
                           {note.badge || "VIDEO"}
                         </span>
                       </div>
@@ -77,7 +78,7 @@ export default function FreeNotes() {
                       <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center">
                         <FileText size={20} className="text-red-500"/>
                       </div>
-                      <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
+                      <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
                         {note.badge || note.type}
                       </span>
                     </div>)}
@@ -85,7 +86,7 @@ export default function FreeNotes() {
                   {/* Body Content */}
                   <div className="p-8 pt-6">
                     <h3 onClick={() => handlePlayVideo(note)} className="text-lg font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-2 cursor-pointer group-hover:text-red-600 dark:group-hover:text-red-400 transition">
-                      {note.title}
+                      <BrandText text={note.title} />
                     </h3>
 
                     {note.tagline && (<p className="mt-1.5 text-xs font-bold text-red-600 dark:text-red-400">
@@ -93,7 +94,7 @@ export default function FreeNotes() {
                       </p>)}
 
                     <p className="mt-3 text-xs md:text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3 font-medium">
-                      {note.description}
+                      <BrandText text={note.description} />
                     </p>
                   </div>
                 </div>
@@ -105,16 +106,16 @@ export default function FreeNotes() {
                       {note.sharedBy?.initial || "G"}
                     </div>
                     <div>
-                      <div className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
+                      <div className="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
                         SHARED BY
                       </div>
                       <div className="text-xs font-bold text-slate-900 dark:text-slate-200">
-                        {note.sharedBy?.name || "Dr. Rajesh Kumar"}
+                        <BrandText text={note.sharedBy?.name || "Gyan Prapti Academy"} />
                       </div>
                     </div>
                   </div>
 
-                  <button type="button" onClick={() => handlePlayVideo(note)} className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-red-600 dark:hover:bg-red-600 text-white flex items-center justify-center transition shadow-md hover:scale-105">
+                  <button type="button" onClick={() => handlePlayVideo(note)} aria-label={`Play ${note.title}`} className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-red-600 dark:hover:bg-red-600 text-white flex items-center justify-center transition shadow-md hover:scale-105">
                     <Play size={16} fill="white"/>
                   </button>
                 </div>
@@ -128,8 +129,8 @@ export default function FreeNotes() {
           <div className="bg-slate-900 rounded-3xl p-6 max-w-4xl w-full shadow-2xl border border-slate-800 text-white">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <span className="text-[10px] font-bold text-red-500 uppercase tracking-widest">
-                  Gyan Prapti Academy • Official Video Player
+                <span className="text-[11px] font-bold text-red-500 uppercase tracking-widest">
+                  <BrandName /> • Official Video Player
                 </span>
                 <h3 className="text-base font-bold text-white line-clamp-1">{playingVideo.title}</h3>
                 {playingVideo.hindiTitle && (<p className="text-xs text-slate-400">{playingVideo.hindiTitle}</p>)}
@@ -148,7 +149,7 @@ export default function FreeNotes() {
                 <div>
                   <div className="flex items-center justify-between text-xs font-bold text-red-400 uppercase tracking-wider mb-3">
                     <span className="flex items-center gap-1.5"><Layers size={14}/> Lectures</span>
-                    <span className="text-[10px] text-slate-400 font-normal">Click to play</span>
+                    <span className="text-[11px] text-slate-400 font-normal">Click to play</span>
                   </div>
                   <div className="space-y-2">
                     {playingVideo.lectures?.map((lec, idx) => {
@@ -157,12 +158,12 @@ export default function FreeNotes() {
                         ? "bg-red-600/20 border border-red-500 text-white font-bold"
                         : "bg-slate-900 border border-slate-800/80 text-slate-300 hover:border-red-500/50"}`}>
                           <div className="flex items-center gap-2 truncate">
-                            <span className={`text-[10px] font-bold ${isSelected ? "text-red-400" : "text-slate-500"}`}>
+                            <span className={`text-[11px] font-bold ${isSelected ? "text-red-400" : "text-slate-400"}`}>
                               #{idx + 1}
                             </span>
                             <span className="truncate">{lec.title}</span>
                           </div>
-                          <span className="text-[10px] text-slate-500 font-semibold shrink-0 ml-2">{lec.duration}</span>
+                          <span className="text-[11px] text-slate-400 font-semibold shrink-0 ml-2">{lec.duration}</span>
                         </button>);
             })}
                   </div>

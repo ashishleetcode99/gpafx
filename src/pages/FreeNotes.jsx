@@ -1,5 +1,6 @@
 "use client";
 
+import BrandName, { BrandText } from "@/components/BrandName";
 import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -74,7 +75,7 @@ export default function FreeNotesPage({ defaultSubject }) {
         {/* ============================================================== */}
         {/* HERO BANNER MATCHING USER REFERENCE IMAGE EXACTLY */}
         {/* ============================================================== */}
-        <div className="relative rounded-[32px] bg-gradient-to-b from-[#fff5f6] via-white to-[#feeef1] dark:from-[#1b0d14] dark:via-[#13090e] dark:to-[#1a0a13] border border-rose-200/70 dark:border-rose-900/40 p-8 sm:p-12 lg:p-14 mb-10 overflow-hidden shadow-xl shadow-rose-950/5 dark:shadow-black/50">
+        <div className="relative rounded-[32px] bg-gradient-to-b from-[#fff5f6] via-white to-[#feeef1] dark:from-[#1b0d14] dark:via-[#13090e] dark:to-[#1a0a13] border border-rose-200/70 dark:border-rose-900/40 p-8 sm:p-12 lg:p-14 mb-10 overflow-hidden shadow-xl shadow-slate-900/15 dark:shadow-black/50">
           {/* Fine Architectural Grid & Subtle Ambient Lighting */}
           <div className="absolute inset-0 bg-grid-subtle opacity-60 pointer-events-none" />
           <div className="absolute -top-20 -left-20 w-80 h-80 bg-rose-400/15 rounded-full blur-3xl pointer-events-none" />
@@ -100,7 +101,7 @@ export default function FreeNotesPage({ defaultSubject }) {
             {/* Description */}
             <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed max-w-xl mx-auto font-normal">
               Access hand-curated PDF study materials, formula sheets, and watch full structured
-              video lessons directly from Gyan Prapti Academy’s official faculty.
+              video lessons directly from <BrandName className="font-semibold" />’s official faculty.
             </p>
 
             {/* Red Action CTA: Visit Official GPA YouTube Channel */}
@@ -109,7 +110,7 @@ export default function FreeNotesPage({ defaultSubject }) {
                 href={GPA_YOUTUBE_CHANNEL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-xs font-black tracking-wide shadow-xl shadow-red-600/35 hover:scale-105 active:scale-95 transition-all"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-xs font-black tracking-wide shadow-xl shadow-slate-900/15 hover:scale-105 active:scale-95 transition-all"
               >
                 <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center text-red-600 shadow-xs">
                   <Play size={10} className="fill-red-600 translate-x-[0.5px]" />
@@ -132,12 +133,12 @@ export default function FreeNotesPage({ defaultSubject }) {
               size={17}
               strokeWidth={2.5}
             />
-            <input
+            <input aria-label="Search formula sheets, topics, notes"
               type="text"
               placeholder="Search formula sheets, topics, notes..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20 shadow-sm transition-all"
+              className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20 shadow-sm transition-all"
             />
           </div>
 
@@ -153,7 +154,7 @@ export default function FreeNotesPage({ defaultSubject }) {
                   onClick={() => handleSelectSubject(cat.id)}
                   className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black whitespace-nowrap transition-all duration-200 shadow-xs ${
                     isSelected
-                      ? "bg-red-600 text-white shadow-md shadow-red-600/35 scale-105"
+                      ? "bg-red-600 text-white shadow-md shadow-slate-900/15 scale-105"
                       : "bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-red-400 hover:text-red-600 dark:hover:text-red-400"
                   }`}
                 >
@@ -200,6 +201,7 @@ export default function FreeNotesPage({ defaultSubject }) {
         {/* ============================================================== */}
         {/* NOTES & VIDEO PLAYLISTS GRID */}
         {/* ============================================================== */}
+        <h2 className="sr-only">Study materials</h2>
         {filteredNotes.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredNotes.map((note) => (
@@ -212,16 +214,16 @@ export default function FreeNotesPage({ defaultSubject }) {
                     <span className="px-3 py-1 rounded-full bg-rose-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-black uppercase tracking-wider">
                       {note.subject || note.category || "Study Note"}
                     </span>
-                    <span className="text-xs font-bold text-slate-400">
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                       {note.badge || note.size || "Free"}
                     </span>
                   </div>
 
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-red-600 transition leading-snug">
-                    {note.title}
+                    <BrandText text={note.title} />
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
-                    {note.description}
+                    <BrandText text={note.description} />
                   </p>
                 </div>
 
@@ -237,7 +239,7 @@ export default function FreeNotesPage({ defaultSubject }) {
                           "https://www.youtube.com/embed/P6ift-kfenw",
                       })
                     }
-                    className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition shadow-md shadow-red-600/25"
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition shadow-md shadow-slate-900/15"
                   >
                     <Play size={14} className="fill-white" />
                     <span>Watch Video</span>
@@ -269,7 +271,7 @@ export default function FreeNotesPage({ defaultSubject }) {
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">
               No notes match your filter
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Try searching with different keywords or select "All" categories.
             </p>
           </div>

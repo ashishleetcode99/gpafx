@@ -8,13 +8,17 @@ import fs from 'fs';
 // Import route modules
 import authRoutes from './src/routes/auth.routes.js';
 import courseRoutes from './src/routes/course.routes.js';
+import couponRoutes from './src/routes/coupon.routes.js';
 import enrollmentRoutes from './src/routes/enrollment.routes.js';
 import mockTestRoutes from './src/routes/mockTest.routes.js';
 import teacherRoutes from './src/routes/teacher.routes.js';
 import notesRoutes from './src/routes/notes.routes.js';
 import settingsRoutes from './src/routes/settings.routes.js';
 import contactRoutes from './src/routes/contact.routes.js';
+import careersRoutes from './src/routes/careers.routes.js';
+import testimonialRoutes from './src/routes/testimonial.routes.js';
 import notificationRoutes from './src/routes/notification.routes.js';
+import { startExpiredAttemptSweep } from './src/data/examGrading.js';
 
 dotenv.config();
 
@@ -75,12 +79,15 @@ app.get('/api/health', (req, res) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/courses', courseRoutes);
+app.use('/api/coupons', couponRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/mock-tests', mockTestRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/notes', notesRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/careers', careersRoutes);
+app.use('/api/testimonials', testimonialRoutes);
 app.use('/api/notifications', notificationRoutes);
 
 // Static frontend serving for production deployment (e.g. Render)
@@ -122,6 +129,8 @@ app.use((err, req, res, next) => {
     message: err.message || 'Internal server error'
   });
 });
+
+startExpiredAttemptSweep();
 
 // Start server
 app.listen(PORT, () => {

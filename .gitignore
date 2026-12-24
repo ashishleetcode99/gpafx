@@ -21,6 +21,7 @@ dist
 
 # database backups
 database/
+eduapi/data.json
 
 # env files
 .env*

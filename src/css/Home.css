@@ -17,6 +17,12 @@
   animation: marqueeInfinite 25s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation-play-state: paused;
+  }
+}
+
 .animate-marquee:hover {
   animation-play-state: paused;
 }

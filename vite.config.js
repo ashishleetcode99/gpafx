@@ -29,6 +29,8 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    // The API writes eduapi/data.json on every save; without this each save reloads the open page
+    watch: { ignored: ["**/eduapi/**"] },
     proxy: {
       "/api": {
         target: "http://localhost:5000",

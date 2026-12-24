@@ -1,9 +1,11 @@
 "use client";
+import { getInitials } from "@/utils/initials";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuth, getStoredToken } from "@/context/AuthContext";
 import { getProfileExtra, setProfileExtra } from "@/utils/content-store";
 import { avatarUrl } from "@/utils/avatar";
+import { compressImageFile } from "@/utils/images";
 import {
   CheckCircle2,
   UserCircle,
@@ -89,14 +91,6 @@ function extractSeed(url) {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
-function getInitials(name) {
-  const cleaned = String(name || "GPA")
-    .replace(/^(dr\.|prof\.|mr\.|ms\.|mrs\.)\s+/i, "")
-    .trim();
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return (cleaned.slice(0, 2) || "GP").toUpperCase();
-}
 
 function completeness(fields) {
   const filled = fields.filter((f) => {
@@ -106,33 +100,11 @@ function completeness(fields) {
   return Math.round((filled / fields.length) * 100);
 }
 
-function compressImageFile(file, maxSize = 360) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const ratio = Math.min(maxSize / img.width, maxSize / img.height, 1);
-        const w = Math.max(1, Math.round(img.width * ratio));
-        const h = Math.max(1, Math.round(img.height * ratio));
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", 0.86));
-      };
-      img.onerror = () => reject(new Error("Invalid image file."));
-      img.src = reader.result;
-    };
-    reader.onerror = () => reject(new Error("Unable to read selected file."));
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function ProfileForm({ role }) {
   const { user, updateUser } = useAuth();
   const fileInputRef = useRef(null);
+  // Set while only the password changed, so profile edits that are not saved yet stay in the form
+  const keepEdits = useRef(false);
   const isFaculty = role === "teacher" || user?.role === "teacher";
 
   const [saving, setSaving] = useState(false);
@@ -185,6 +157,10 @@ export default function ProfileForm({ role }) {
 
   useEffect(() => {
     if (!user) return;
+    if (keepEdits.current) {
+      keepEdits.current = false;
+      return;
+    }
     const ex = getProfileExtra(user.id);
     setName(user.name ?? "");
     setPhone(user.phone ?? ex.phone ?? "");
@@ -368,6 +344,10 @@ export default function ProfileForm({ role }) {
         throw new Error(json.message || "Could not update password.");
       }
       setPwdStatus({ type: "success", text: "Password updated successfully." });
+      if (user.mustChangePassword) {
+        keepEdits.current = true;
+        updateUser({ mustChangePassword: false });
+      }
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -418,10 +398,10 @@ export default function ProfileForm({ role }) {
 
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-400/30 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-red-200">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-400/30 text-[11px] sm:text-[11px] font-extrabold uppercase tracking-wider text-red-200">
                     <ShieldCheck size={12} /> Verified Faculty Profile
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] sm:text-[11px] font-bold text-blue-100">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] sm:text-[11px] font-bold text-blue-100">
                     <Hash size={11} /> {facultyCode || `GPA-FAC-${user.id}`}
                   </span>
                 </div>
@@ -496,7 +476,7 @@ export default function ProfileForm({ role }) {
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Faculty Directory Card
                 </h2>
-                <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold">
                   Live Preview
                 </span>
               </div>
@@ -537,7 +517,7 @@ export default function ProfileForm({ role }) {
                 </div>
                 <div className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Award size={13} className="text-amber-600" /> Experience
+                    <Award size={13} className="text-amber-600 dark:text-amber-400" /> Experience
                   </span>
                   <span className="font-bold text-slate-800 dark:text-slate-200 text-right">
                     {experience || "Not specified"}
@@ -545,7 +525,7 @@ export default function ProfileForm({ role }) {
                 </div>
                 <div className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <MapPin size={13} className="text-red-600" /> Location
+                    <MapPin size={13} className="text-red-600 dark:text-red-400" /> Location
                   </span>
                   <span className="font-bold text-slate-800 dark:text-slate-200 text-right">
                     {city || "GPA Campus"}
@@ -553,7 +533,7 @@ export default function ProfileForm({ role }) {
                 </div>
                 <div className="flex items-center justify-between gap-2 py-1.5">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <CalendarClock size={13} className="text-emerald-600" /> Doubt Hours
+                    <CalendarClock size={13} className="text-emerald-600 dark:text-emerald-400" /> Doubt Hours
                   </span>
                   <span className="font-bold text-slate-800 dark:text-slate-200 text-right">
                     {officeHours || "By schedule"}
@@ -563,7 +543,7 @@ export default function ProfileForm({ role }) {
 
               {batches.length > 0 && (
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                     Assigned Batches
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -581,7 +561,7 @@ export default function ProfileForm({ role }) {
 
               {specTags.length > 0 && (
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                     Specializations
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -662,10 +642,10 @@ export default function ProfileForm({ role }) {
                     </div>
                   )}
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">
+                    <label htmlFor="profile-form-field-1" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">
                       Current Password
                     </label>
-                    <input
+                    <input id="profile-form-field-1"
                       type="password"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
@@ -674,10 +654,10 @@ export default function ProfileForm({ role }) {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">
+                    <label htmlFor="profile-form-field-2" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">
                       New Password (8+ chars)
                     </label>
-                    <input
+                    <input id="profile-form-field-2"
                       type="password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
@@ -687,10 +667,10 @@ export default function ProfileForm({ role }) {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">
+                    <label htmlFor="profile-form-field-3" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">
                       Confirm New Password
                     </label>
-                    <input
+                    <input id="profile-form-field-3"
                       type="password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
@@ -837,22 +817,22 @@ export default function ProfileForm({ role }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-4" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Mail size={11} /> Official Login Email
                   </label>
-                  <input
+                  <input id="profile-form-field-4"
                     value={user.email}
                     readOnly
                     disabled
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 px-3.5 py-2.5 text-sm text-slate-500 outline-none cursor-not-allowed"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 px-3.5 py-2.5 text-sm text-slate-500 dark:text-slate-400 outline-none cursor-not-allowed"
                   />
-                  <p className="text-[11px] text-slate-400 mt-1">Verified login ID · managed by administration</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Verified login ID · managed by administration</p>
                 </div>
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-5" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <MapPin size={11} /> City / Campus Location
                   </label>
-                  <input
+                  <input id="profile-form-field-5"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g. New Delhi"
@@ -862,10 +842,10 @@ export default function ProfileForm({ role }) {
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                <label htmlFor="profile-form-field-6" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                   <Sparkles size={11} /> Academic Summary / Faculty Bio
                 </label>
-                <textarea
+                <textarea id="profile-form-field-6"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   rows={3}
@@ -884,10 +864,10 @@ export default function ProfileForm({ role }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-7" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Briefcase size={11} /> Academic Designation
                   </label>
-                  <input
+                  <input id="profile-form-field-7"
                     value={designation}
                     onChange={(e) => setDesignation(e.target.value)}
                     placeholder="e.g. Senior Faculty — Quantitative Aptitude"
@@ -895,10 +875,10 @@ export default function ProfileForm({ role }) {
                   />
                 </div>
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-8" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Building2 size={11} /> Department / Wing
                   </label>
-                  <input
+                  <input id="profile-form-field-8"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
                     placeholder="e.g. Quantitative & Analytical Sciences"
@@ -909,10 +889,10 @@ export default function ProfileForm({ role }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-9" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <BookOpen size={11} /> Primary Subject
                   </label>
-                  <select
+                  <select id="profile-form-field-9"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-[#072167] transition"
@@ -923,10 +903,10 @@ export default function ProfileForm({ role }) {
                   </select>
                 </div>
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-10" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Hash size={11} /> Faculty Employee Code
                   </label>
-                  <input
+                  <input id="profile-form-field-10"
                     value={facultyCode}
                     onChange={(e) => setFacultyCode(e.target.value)}
                     placeholder="e.g. GPA-FAC-01"
@@ -937,10 +917,10 @@ export default function ProfileForm({ role }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-11" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <GraduationCap size={11} /> Highest Qualification
                   </label>
-                  <input
+                  <input id="profile-form-field-11"
                     value={qualification}
                     onChange={(e) => setQualification(e.target.value)}
                     placeholder="e.g. Ph.D. / M.Sc. Mathematics, IIT Delhi"
@@ -948,10 +928,10 @@ export default function ProfileForm({ role }) {
                   />
                 </div>
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-12" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Award size={11} /> Teaching Experience
                   </label>
-                  <input
+                  <input id="profile-form-field-12"
                     value={experience}
                     onChange={(e) => setExperience(e.target.value)}
                     placeholder="e.g. 8+ Years"
@@ -962,10 +942,10 @@ export default function ProfileForm({ role }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-13" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Target size={11} /> Specializations (comma-separated)
                   </label>
-                  <input
+                  <input id="profile-form-field-13"
                     value={specialization}
                     onChange={(e) => setSpecialization(e.target.value)}
                     placeholder="e.g. UPSC CSAT, Vedic Speed Maths, Data Interpretation"
@@ -973,10 +953,10 @@ export default function ProfileForm({ role }) {
                   />
                 </div>
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-14" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <CalendarClock size={11} /> Doubt Resolution & Office Hours
                   </label>
-                  <input
+                  <input id="profile-form-field-14"
                     value={officeHours}
                     onChange={(e) => setOfficeHours(e.target.value)}
                     placeholder="e.g. Mon–Sat · 4:00 PM – 6:30 PM IST"
@@ -1012,10 +992,10 @@ export default function ProfileForm({ role }) {
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                <label htmlFor="profile-form-field-15" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                   <Award size={11} /> Key Mentorship Highlights & Achievements
                 </label>
-                <input
+                <input id="profile-form-field-15"
                   value={achievements}
                   onChange={(e) => setAchievements(e.target.value)}
                   placeholder="e.g. Authored GPA CSAT Quantitative Workbook · Mentored 500+ qualifiers"
@@ -1025,10 +1005,10 @@ export default function ProfileForm({ role }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-16" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Link2 size={11} /> LinkedIn Profile URL
                   </label>
-                  <input
+                  <input id="profile-form-field-16"
                     value={linkedin}
                     onChange={(e) => setLinkedin(e.target.value)}
                     placeholder="https://linkedin.com/in/yourname"
@@ -1037,10 +1017,10 @@ export default function ProfileForm({ role }) {
                   />
                 </div>
                 <div>
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="profile-form-field-17" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                     <Video size={11} /> YouTube Lecture Channel / Playlist
                   </label>
-                  <input
+                  <input id="profile-form-field-17"
                     value={youtubeChannel}
                     onChange={(e) => setYoutubeChannel(e.target.value)}
                     placeholder="https://www.youtube.com/@gpa-gyanpraptiacademy"
@@ -1059,7 +1039,7 @@ export default function ProfileForm({ role }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#B91C1C] to-red-600 hover:from-red-800 hover:to-red-700 text-white font-bold text-sm transition shadow-md shadow-red-600/20 disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#B91C1C] to-red-600 hover:from-red-800 hover:to-red-700 text-white font-bold text-sm transition shadow-md shadow-slate-900/15 disabled:opacity-60 cursor-pointer"
               >
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                 {saving ? "Saving Changes..." : "Save Faculty Profile"}
@@ -1079,18 +1059,18 @@ export default function ProfileForm({ role }) {
           <UserCircle size={13} /> Account Settings
         </div>
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">My Profile</h1>
-        <p className="text-xs text-slate-500 mt-0.5">Manage your GPA identity, target exam, and learning preferences</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage your GPA identity, target exam, and learning preferences</p>
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Profile Completeness</span>
-          <span className={`text-xs font-black ${cScore >= 80 ? "text-emerald-600" : cScore >= 50 ? "text-amber-600" : "text-red-600"}`}>{cScore}%</span>
+          <span className={`text-xs font-black ${cScore >= 80 ? "text-emerald-600 dark:text-emerald-400" : cScore >= 50 ? "text-amber-600 dark:text-amber-400" : "text-red-600 dark:text-red-400"}`}>{cScore}%</span>
         </div>
         <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
           <div className={`h-full rounded-full transition-all duration-500 ${cScore >= 80 ? "bg-emerald-500" : cScore >= 50 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: `${cScore}%` }} />
         </div>
-        {cScore < 100 && <p className="text-[11px] text-slate-400 mt-1.5">Fill all fields to complete your profile and unlock full platform features.</p>}
+        {cScore < 100 && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Fill all fields to complete your profile and unlock full platform features.</p>}
       </div>
 
       {savedMsg && (
@@ -1145,7 +1125,7 @@ export default function ProfileForm({ role }) {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-slate-400 mt-2">Click shuffle to generate a new look</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">Click shuffle to generate a new look</p>
             </div>
           </div>
         </div>
@@ -1155,37 +1135,37 @@ export default function ProfileForm({ role }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-18" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <UserCircle size={11} /> Full Name *
               </label>
-              <input value={name} onChange={(e) => setName(e.target.value)} required className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+              <input id="profile-form-field-18" value={name} onChange={(e) => setName(e.target.value)} required className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-19" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <Phone size={11} /> Phone Number
               </label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" type="tel" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+              <input id="profile-form-field-19" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" type="tel" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
             </div>
           </div>
 
           <div>
-            <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Email Address</label>
-            <input value={user.email} readOnly disabled className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 px-4 py-3 text-sm text-slate-400 outline-none cursor-not-allowed" />
-            <p className="text-[11px] text-slate-400 mt-1">Email is your login ID · cannot be changed</p>
+            <label htmlFor="profile-form-field-20" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Email Address</label>
+            <input id="profile-form-field-20" value={user.email} readOnly disabled className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 px-4 py-3 text-sm text-slate-500 dark:text-slate-400 outline-none cursor-not-allowed" />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Email is your login ID · cannot be changed</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-21" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <MapPin size={11} /> City
               </label>
-              <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. New Delhi" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+              <input id="profile-form-field-21" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. New Delhi" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-22" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <Sparkles size={11} /> Short Bio
               </label>
-              <input value={bio} onChange={(e) => setBio(e.target.value)} placeholder="A line about yourself..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+              <input id="profile-form-field-22" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="A line about yourself..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
             </div>
           </div>
         </div>
@@ -1197,18 +1177,18 @@ export default function ProfileForm({ role }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-23" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <Target size={11} /> Target Exam
               </label>
-              <select value={targetExam} onChange={(e) => setTargetExam(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
+              <select id="profile-form-field-23" value={targetExam} onChange={(e) => setTargetExam(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
                 {TARGET_EXAMS.map((exam) => <option key={exam}>{exam}</option>)}
               </select>
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-24" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <Clock size={11} /> Daily Study Goal
               </label>
-              <select value={studyGoal} onChange={(e) => setStudyGoal(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
+              <select id="profile-form-field-24" value={studyGoal} onChange={(e) => setStudyGoal(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
                 {STUDY_GOALS.map((g) => <option key={g}>{g}</option>)}
               </select>
             </div>
@@ -1216,33 +1196,33 @@ export default function ProfileForm({ role }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-25" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <BookOpen size={11} /> Batch / Class
               </label>
-              <input value={batch} onChange={(e) => setBatch(e.target.value)} placeholder="e.g. Banking Batch 2026" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+              <input id="profile-form-field-25" value={batch} onChange={(e) => setBatch(e.target.value)} placeholder="e.g. Banking Batch 2026" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              <label htmlFor="profile-form-field-26" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 <Hash size={11} /> Roll / Enrolment No.
               </label>
-              <input value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} placeholder="e.g. GPA2026/001" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+              <input id="profile-form-field-26" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} placeholder="e.g. GPA2026/001" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
             </div>
           </div>
 
           <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3">Parent / Guardian Contact</p>
+            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Parent / Guardian Contact</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                <label htmlFor="profile-form-field-27" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                   <Users size={11} /> Parent Name
                 </label>
-                <input value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="Guardian's name" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+                <input id="profile-form-field-27" value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="Guardian's name" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
               </div>
               <div>
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                <label htmlFor="profile-form-field-28" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                   <Phone size={11} /> Parent Phone
                 </label>
-                <input value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} placeholder="+91 …" type="tel" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
+                <input id="profile-form-field-28" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} placeholder="+91 …" type="tel" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition" />
               </div>
             </div>
           </div>
@@ -1251,7 +1231,7 @@ export default function ProfileForm({ role }) {
         <button
           type="submit"
           disabled={saving}
-          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-700 hover:to-rose-600 text-white font-bold text-sm transition shadow-lg shadow-red-500/25 disabled:opacity-60 cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold text-sm transition shadow-lg shadow-slate-900/15 disabled:opacity-60 cursor-pointer"
         >
           {saving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
           {saving ? "Saving..." : "Save Profile"}

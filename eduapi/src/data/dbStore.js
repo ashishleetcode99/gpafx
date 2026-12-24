@@ -522,13 +522,13 @@ class DatabaseStore {
   }
 
   updateMockTest(id, patch) {
-    const idx = this.data.mockTests.findIndex(t => t.id === id || t.slug === id);
+    const idx = this.data.mockTests.indexOf(this.getMockTestById(id)); // the same test the caller was checked against
     if (idx !== -1) {
       this.data.mockTests[idx] = { ...this.data.mockTests[idx], ...patch };
       this.save();
 
       const matchedId = this.data.mockTests[idx].id;
-      MockTest.findOneAndUpdate({ $or: [{ id: matchedId }, { id }, { slug: id }] }, { $set: patch }, { new: true })
+      MockTest.findOneAndUpdate({ id: matchedId }, { $set: patch }, { new: true })
         .catch(e => console.error('MongoDB MockTest Update error:', e.message));
 
       return this.data.mockTests[idx];

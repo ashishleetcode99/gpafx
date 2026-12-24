@@ -214,6 +214,13 @@ test('a new test cannot take the address of an existing one', async () => {
   assert.equal(db.getMockTestById('held').id, 'held');
 });
 
+test('an update reaches the test with that id, not one whose slug matches it', () => {
+  db.data.mockTests.unshift({ ...paper('decoy', false), slug: 'open' }); // as an older test could have been saved
+  db.updateMockTest('open', { title: 'Changed' });
+  assert.equal(db.data.mockTests.find((t) => t.id === 'open').title, 'Changed');
+  assert.equal(db.data.mockTests.find((t) => t.id === 'decoy').title, 'decoy');
+});
+
 test('the old default passwords do not work in production and can be replaced', async () => {
   const [oldAdmin] = RETIRED_PASSWORDS;
   const env = { ...process.env };

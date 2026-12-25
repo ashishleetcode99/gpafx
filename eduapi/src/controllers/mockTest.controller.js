@@ -2,6 +2,7 @@ import { db } from '../data/dbStore.js';
 import { canManageMaterial, canUseMaterial, courseForMaterial } from '../data/courseAccess.js';
 import { DEFAULT_MAX_WARNINGS, HIGHEST_MAX_WARNINGS, deadlineFor, isPastDeadline, isValidMaxWarnings, marksFor, secondsLeft, startBlockedReason, mergeViolationLog, warningsUsedUp } from '../data/examRules.js';
 import { gradeAttempt } from '../data/examGrading.js';
+import { editTest, questionsLocked } from '../data/testEdit.js';
 import { recordAuditLog } from '../middleware/auth.middleware.js';
 
 const isStaffUser = (user) => user?.role === 'teacher' || user?.role === 'admin';
@@ -158,7 +159,8 @@ export const getMockTestById = (req, res) => {
       return res.json({ success: true, data: { ...withoutAnswerKeys(test), attemptsUsed } });
     }
 
-    return res.json({ success: true, data: { ...withMarks(test), attemptsUsed } });
+    const staffInfo = isStaff ? { questionsLocked: questionsLocked(test) } : {};
+    return res.json({ success: true, data: { ...withMarks(test), attemptsUsed, ...staffInfo } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -458,6 +460,41 @@ export const createMockTest = (req, res) => {
       message: "Mock test paper published successfully",
       data: saved
     });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/**
+ * PUT /api/mock-tests/:id
+ * Changes a published test. Releasing results stays with release-results, which has its own permission.
+ */
+export const updateMockTest = (req, res) => {
+  try {
+    const test = db.getMockTestById(req.params.id);
+    if (!test) return res.status(404).json({ success: false, message: 'Mock test not found' });
+    if (refusedAsOther(req, res, test)) return undefined;
+
+    const { courseId: wanted, ...sent } = req.body || {};
+    let { courseId } = test;
+    if (wanted !== undefined && (wanted || null) !== (courseId || null)) {
+      const checked = courseForMaterial(req.authUser, wanted);
+      if (checked.error) return res.status(400).json({ success: false, message: checked.error });
+      courseId = checked.courseId;
+    }
+
+    const { test: saved, regraded, status, error } = editTest(test, sent);
+    if (error) return res.status(status).json({ success: false, message: error });
+    const data = courseId === test.courseId ? saved : db.updateMockTest(test.id, { courseId });
+
+    recordAuditLog({
+      action: 'MOCK_TEST_EDITED',
+      actorId: req.authUser.id,
+      actorRole: req.authUser.role,
+      targetId: test.id,
+      details: `${data.title} edited by ${req.authUser.email || 'staff'}${regraded ? `, ${regraded} saved scores changed` : ''}`,
+    });
+    return res.json({ success: true, message: 'Test updated', data: { ...data, regraded } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

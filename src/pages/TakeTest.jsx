@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import AiExamNotice, { ExamWatermark } from "@/components/AiExamNotice";
+import FormattedText from "@/components/FormattedText";
 import BrandName from "@/components/BrandName";
 import {
   CandidatePhoto,
@@ -831,7 +832,7 @@ export default function TakeTestPage({ params }) {
                 {lang === "hi" && !hasHindi(currentQ) && (
                   <p className="mb-3 text-xs text-[#555]">यह प्रश्न केवल अंग्रेज़ी में उपलब्ध है।</p>
                 )}
-                <p id="exam-question" className="text-base leading-7 break-words whitespace-pre-line">{textOf(currentQ)}</p>
+                <p id="exam-question" className="text-base leading-7 break-words whitespace-pre-line"><FormattedText text={textOf(currentQ)} /></p>
 
                 {currentQ.imageUrl && (
                   <img src={currentQ.imageUrl} alt={`Diagram for Question ${currentQuestionIndex + 1}`} className="mt-4 max-h-72 w-auto object-contain" />
@@ -976,7 +977,7 @@ export default function TakeTestPage({ params }) {
                 )}
                 <div className="flex items-baseline gap-2">
                   <strong className="shrink-0">Q.{idx + 1}</strong>
-                  <p className="min-w-0 flex-1 leading-6 break-words whitespace-pre-line">{textOf(q)}</p>
+                  <p className="min-w-0 flex-1 leading-6 break-words whitespace-pre-line"><FormattedText text={textOf(q)} /></p>
                   <button
                     type="button"
                     onClick={() => {

@@ -7,7 +7,8 @@ import { isFullCourse } from "@/utils/courses";
 import { CARD, ERROR_TEXT, INPUT, LABEL, SUCCESS_TEXT } from "@/utils/formStyles";
 
 export default function CreateCoursePage() {
-  const [teachers, setTeachers] = useState([]);
+  // null until loaded
+  const [teachers, setTeachers] = useState(null);
   const [courses, setCourses] = useState([]);
   // The course whose details fill the form, or "" for an empty form
   const [templateId, setTemplateId] = useState(useSearchParams().get("from") || "");
@@ -114,8 +115,11 @@ export default function CreateCoursePage() {
               <label htmlFor="course-teacher" className={LABEL}>Teacher</label>
               <select id="course-teacher" required value={instructorId} onChange={(e) => setInstructorId(e.target.value)} className={INPUT}>
                 <option value="">Choose a teacher</option>
-                {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {teachers?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
+              {teachers?.length === 0 && (
+                <p role="alert" className={`mt-2 ${ERROR_TEXT}`}>There are no teachers yet, and a course needs one. <Link href="/dashboard/admin?tab=teachers" className="font-semibold underline">Add a teacher first</Link></p>
+              )}
             </div>
           )}
         </CourseForm>

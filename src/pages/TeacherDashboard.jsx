@@ -6,9 +6,13 @@ import { getInitials } from "@/utils/initials";
 import DashboardTabs from "@/components/DashboardTabs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { fetchMockTests, fetchTeacherVideos, publishTeacherTest, publishTeacherVideo, fetchMyCourses, fetchTeacherSubmissions, toggleMockTestResults, fetchMockTestParticipants, broadcastNotification, fetchExamSettingsApi, fetchQuestionBankApi, saveToQuestionBankApi, deleteQuestionBankItemApi } from "@/api/apiClient";
+import { fetchMockTests, fetchTeacherVideos, publishTeacherTest, fetchTestForEdit, updateTeacherTest, publishTeacherVideo, fetchMyCourses, fetchTeacherSubmissions, toggleMockTestResults, fetchMockTestParticipants, broadcastNotification, fetchExamSettingsApi, fetchQuestionBankApi, saveToQuestionBankApi, deleteQuestionBankItemApi } from "@/api/apiClient";
 import TeacherCourses from "@/components/TeacherCourses";
+import FormattedText from "@/components/FormattedText";
+import FormattedTextarea from "@/components/FormattedTextarea";
 import { HIGHEST_MAX_WARNINGS, violationLabel, warningLimit } from "@/utils/examViolations";
+import { plainText } from "@/utils/questionFormat";
+import { openForEdit, questionsToSend, toPaperQuestion, toTimeField } from "@/utils/testEdit";
 import { parseQuestionSheet, downloadQuestionSheet, formatTestTime } from "@/utils/questionSheet";
 import { LayoutDashboard, PlusCircle, Award, Users, Video, Trash2, ChevronRight, CheckCircle2, Upload, Eye, Plus, FileText, ArrowRight, ShieldAlert, Save, Edit3, X, User, Download, FileSpreadsheet, Calendar, Lock, Unlock, Shuffle, AlertTriangle, Clock, BookOpen, Image as ImageIcon, Search } from "lucide-react";
 const TABS = [
@@ -44,12 +48,16 @@ const blankQuestion = () => ({
     explanationHi: "",
     imageUrl: "",
 });
+/** The list, plus the current value when an older test uses one that is not in it. */
+const withCurrent = (list, value) => (!value || list.includes(value) ? list : [value, ...list]);
+
 /** Picks the course that new material belongs to. */
 function CourseSelect({ id, courses, value, onChange }) {
     return (<div>
       <label htmlFor={id} className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Who can open it</label>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-500 transition">
         <option value="">Free for all students</option>
+        {value && !courses.some((c) => c.id === value) && <option value={value}>Only students of its current course</option>}
         {courses.map((c) => <option key={c.id} value={c.id}>Only students of: {c.title}</option>)}
       </select>
     </div>);
@@ -100,6 +108,10 @@ export default function TeacherDashboard() {
     const [publishSuccess, setPublishSuccess] = useState(false);
     const [publishing, setPublishing] = useState(false);
     const [publishError, setPublishError] = useState("");
+    // The published test that is open in the builder, or null while a new paper is being made
+    const [editing, setEditing] = useState(null);
+    const [openingTestId, setOpeningTestId] = useState(null);
+    const [savedNote, setSavedNote] = useState("");
 
     // ── Advanced Exam / Quiz Config (CampX & Client Specifications) ──
     const [testStartTime, setTestStartTime] = useState("");
@@ -165,26 +177,7 @@ export default function TeacherDashboard() {
             name,
             questionsCount: count,
         }));
-        const finalQuestions = questions.map((q, i) => {
-            const optionsHiComplete = q.optionAHi.trim() && q.optionBHi.trim() && q.optionCHi.trim() && q.optionDHi.trim();
-            return {
-                id: i + 1,
-                sectionId: `sec_${q.section.replace(/\s+/g, "_").toLowerCase()}`,
-                sectionName: q.section,
-                question: q.text,
-                questionHi: q.textHi.trim() || undefined,
-                options: [`A) ${q.optionA}`, `B) ${q.optionB}`, `C) ${q.optionC}`, `D) ${q.optionD}`],
-                optionsHi: optionsHiComplete
-                    ? [`A) ${q.optionAHi}`, `B) ${q.optionBHi}`, `C) ${q.optionCHi}`, `D) ${q.optionDHi}`]
-                    : undefined,
-                correctAnswer: q.correct,
-                marks: q.marks || 1,
-                negativeMarks: q.negativeMarks ?? 0.25,
-                imageUrl: q.imageUrl || undefined,
-                explanation: q.explanation,
-                explanationHi: q.explanationHi.trim() || undefined,
-            };
-        });
+        const finalQuestions = questions.map((q, i) => ({ id: i + 1, ...toPaperQuestion(q) }));
         const durationMinutes = Math.max(1, parseInt(testDuration, 10) || 60);
         const passingPercentage = Math.min(100, Math.max(0, parseInt(passingPct, 10) || 0));
         const newTest = {
@@ -223,6 +216,10 @@ export default function TeacherDashboard() {
             violationsDetected: 0,
             publishedAt: new Date().toISOString(),
         };
+        if (editing) {
+            await saveEditedTest(newTest);
+            return;
+        }
         setPublishing(true);
         setPublishError("");
         let saved;
@@ -252,6 +249,11 @@ export default function TeacherDashboard() {
             console.warn("Notification broadcast failed:", err);
         }
         setPublishSuccess(true);
+        clearPaper();
+        setTimeout(() => setPublishSuccess(false), 6000);
+    };
+
+    const clearPaper = () => {
         setStep(1);
         setTestTitle("");
         setTestSummary("");
@@ -262,7 +264,99 @@ export default function TeacherDashboard() {
         setTestBatch(BATCHES[0]);
         setTestCourseId("");
         setQuestions([]);
-        setTimeout(() => setPublishSuccess(false), 6000);
+        setEditingQ(null);
+        setPublishError("");
+    };
+
+    // ── Edit a published test ──
+    const closeEdit = () => {
+        clearPaper();
+        // The edited test's own rules must not carry over to the next new paper
+        setTestStream(STREAMS[0]);
+        setPassingPct("35");
+        setMaxAttempts("1");
+        setIsProctored(true);
+        setMaxWarnings(String(warningLimit()));
+        setShuffleQuestions(false);
+        setShuffleOptions(false);
+        setHoldResults(true);
+        setEditing(null);
+    };
+
+    const handleEditTest = async (testId) => {
+        if (openingTestId) return;
+        if (questions.length > 0 && !window.confirm("The paper that is open in the builder has not been saved. Close it and edit this test?")) return;
+        setOpeningTestId(testId);
+        let test;
+        try {
+            test = await fetchTestForEdit(testId);
+        } catch (err) {
+            alert(err.message);
+            return;
+        } finally {
+            setOpeningTestId(null);
+        }
+        const form = openForEdit(test);
+        clearPaper();
+        setPublishSuccess(false);
+        setSavedNote("");
+        setTestTitle(test.title);
+        setTestStream(test.stream || test.subject);
+        setTestSubject(test.subject);
+        setTestDuration(String(test.duration || 120));
+        setTestBatch(test.batch || BATCHES[0]);
+        setTestSummary(form.summary);
+        setPassingPct(form.passingPct);
+        setTestCourseId(test.courseId || "");
+        setTestStartTime(toTimeField(test.startTime));
+        setTestEndTime(toTimeField(test.endTime));
+        setMaxAttempts(String(test.maxAttempts || 999));
+        setIsProctored(test.proctored !== false);
+        setMaxWarnings(String(test.maxWarnings || warningLimit()));
+        setShuffleQuestions(Boolean(test.shuffleQuestions));
+        setShuffleOptions(Boolean(test.shuffleOptions));
+        setHoldResults(test.resultsReleased !== true);
+        setQuestions(form.questions);
+        setEditing(form.editing);
+        handleTabChange("builder");
+    };
+
+    const saveEditedTest = async (paper) => {
+        setPublishing(true);
+        setPublishError("");
+        let saved;
+        try {
+            saved = await updateTeacherTest(editing.id, {
+                baseEditedAt: editing.editedAt,
+                title: paper.title,
+                stream: paper.stream,
+                subject: paper.subject,
+                batch: paper.batch,
+                duration: paper.duration,
+                summary: paper.summary,
+                instructions: editing.keepInstructions ? undefined : paper.instructions,
+                courseId: paper.courseId,
+                startTime: paper.startTime,
+                endTime: paper.endTime,
+                maxAttempts: paper.maxAttempts,
+                proctored: paper.proctored,
+                maxWarnings: paper.maxWarnings,
+                shuffleQuestions: paper.shuffleQuestions,
+                shuffleOptions: paper.shuffleOptions,
+                questions: questionsToSend(questions, editing.sources),
+            });
+        } catch (err) {
+            setPublishError(err.message);
+            return;
+        } finally {
+            setPublishing(false);
+        }
+        const { regraded, ...test } = saved;
+        setTests((prev) => prev.map((t) => (t.id === test.id ? test : t)));
+        setSavedNote(`Changes to "${test.title}" are saved.${regraded ? ` Marks were updated for ${regraded} submitted ${regraded === 1 ? "attempt" : "attempts"}.` : ""}`);
+        closeEdit();
+        handleTabChange("tests");
+        if (regraded) setSubmissions(await fetchTeacherSubmissions());
     };
 
     // ── Excel & XML Bulk Question Import / Export (CampX Format) ──
@@ -439,11 +533,21 @@ export default function TeacherDashboard() {
         });
         if (alsoSaveToBank) {
             try {
-                await saveToQuestionBankApi({ questions: [q], stream: testStream, subject: testSubject, source: "manual" });
+                // One bank per teacher and stream, so typed questions do not each open a bank of their own
+                await saveToQuestionBankApi({
+                    questions: [q],
+                    bankId: `qb_manual_${user?.id || "faculty"}_${testStream}`,
+                    bankTitle: `Manual Questions (${testStream})`,
+                    stream: testStream,
+                    subject: testSubject,
+                    source: "manual",
+                });
                 const qb = await fetchQuestionBankApi();
                 setQuestionBank(Array.isArray(qb) ? qb : []);
             } catch (err) {
-                console.warn("Could not save to Question Bank DB:", err);
+                console.error("Question bank save failed:", err);
+                alert(`The question is in this paper, but it was NOT saved to the Question Bank: ${err.message}\n\nThe form is still open, so you can try again.`);
+                return;
             }
         }
         setEditingQ(null);
@@ -569,10 +673,20 @@ export default function TeacherDashboard() {
       {tab === "builder" && (<div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">Exam Paper Builder</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create MCQ exam papers and publish for students</p>
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">{editing ? "Edit Published Test" : "Exam Paper Builder"}</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{editing ? "Students see the changes after you save them in step 3" : "Create MCQ exam papers and publish for students"}</p>
             </div>
           </div>
+
+          {editing && (<div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="text-sm font-bold text-blue-900 dark:text-blue-200 break-words">Editing: {editing.title}</p>
+                {editing.locked && <p className="text-xs text-blue-800 dark:text-blue-300 mt-0.5">Students have already taken this test, so questions cannot be added or removed. You can correct the text, options, answer and marks, and submitted attempts will be marked again.</p>}
+              </div>
+              <button type="button" onClick={() => { closeEdit(); handleTabChange("tests"); }} disabled={publishing} className="px-3.5 py-2 rounded-xl border border-blue-300 dark:border-blue-500/40 text-blue-800 dark:text-blue-200 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-500/20 disabled:opacity-60 transition">
+                Cancel editing
+              </button>
+            </div>)}
 
           {publishSuccess && (<div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center gap-3">
               <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0"/>
@@ -587,7 +701,7 @@ export default function TeacherDashboard() {
             {[
                 { n: 1, label: "Test Config" },
                 { n: 2, label: "Add Questions" },
-                { n: 3, label: "Preview & Publish" },
+                { n: 3, label: editing ? "Preview & Save" : "Preview & Publish" },
             ].map((s, i) => (<div key={s.n} className="flex items-center gap-2">
                 <button onClick={() => { if (step > s.n || (s.n === 2 && testTitle))
                 setStep(s.n); }} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${step === s.n ? "bg-emerald-600 text-white" : step > s.n ? "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"}`}>
@@ -611,13 +725,13 @@ export default function TeacherDashboard() {
                 <div>
                   <label htmlFor="teacher-dashboard-field-2" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Stream *</label>
                   <select id="teacher-dashboard-field-2" value={testStream} onChange={(e) => setTestStream(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                    {STREAMS.map((st) => <option key={st} value={st}>{st}</option>)}
+                    {withCurrent(STREAMS, testStream).map((st) => <option key={st} value={st}>{st}</option>)}
                   </select>
                 </div>
                 <div>
                   <label htmlFor="teacher-dashboard-field-3" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Subject *</label>
                   <select id="teacher-dashboard-field-3" value={testSubject} onChange={(e) => setTestSubject(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                    {SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                    {withCurrent(SUBJECTS, testSubject).map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
               </div>
@@ -638,7 +752,7 @@ export default function TeacherDashboard() {
                 <div>
                   <label htmlFor="teacher-dashboard-field-5" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Assign to Batch *</label>
                   <select id="teacher-dashboard-field-5" value={testBatch} onChange={(e) => setTestBatch(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                    {BATCHES.map((b) => <option key={b} value={b}>{b}</option>)}
+                    {withCurrent(BATCHES, testBatch).map((b) => <option key={b} value={b}>{b}</option>)}
                   </select>
                 </div>
                 <CourseSelect id="test-course" courses={myCourses} value={testCourseId} onChange={setTestCourseId} />
@@ -689,6 +803,7 @@ export default function TeacherDashboard() {
                     onChange={(e) => setMaxAttempts(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition"
                   >
+                    {!["1", "2", "3", "999"].includes(maxAttempts) && <option value={maxAttempts}>{maxAttempts} Attempts</option>}
                     <option value="1">1 Attempt Only (Official Exam)</option>
                     <option value="2">2 Attempts</option>
                     <option value="3">3 Attempts</option>
@@ -742,12 +857,13 @@ export default function TeacherDashboard() {
                     <input
                       type="checkbox"
                       checked={holdResults}
+                      disabled={Boolean(editing)}
                       onChange={(e) => setHoldResults(e.target.checked)}
                       className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-emerald-500"
                     />
                     <div className="text-xs">
                       <span className="font-bold text-slate-900 dark:text-white block">Hold Results Until Released</span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Keep questions, answers and marks hidden until faculty releases</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{editing ? "For a published test, release or hold results from the Students tab" : "Keep questions, answers and marks hidden until faculty releases"}</span>
                     </div>
                   </label>
 
@@ -842,7 +958,7 @@ export default function TeacherDashboard() {
                       <Download size={13} className="text-blue-600 dark:text-blue-400" /> XML Template
                     </a>
 
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition shadow-xs">
+                    <label className={`${editing?.locked ? "hidden" : "inline-flex"} items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition shadow-xs`}>
                       <Upload size={13} /> Import File (.xlsx / .xml)
                       <input
                         type="file"
@@ -877,7 +993,7 @@ export default function TeacherDashboard() {
                     <div>
                       <label htmlFor="teacher-dashboard-field-11" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Section</label>
                       <select id="teacher-dashboard-field-11" value={editingQ.section} onChange={(e) => setEditingQ({ ...editingQ, section: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-                        {SECTIONS.map((s) => <option key={s}>{s}</option>)}
+                        {withCurrent(SECTIONS, editingQ.section).map((s) => <option key={s}>{s}</option>)}
                       </select>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -944,8 +1060,7 @@ export default function TeacherDashboard() {
                   </div>
 
                   <div>
-                    <label htmlFor="teacher-dashboard-field-14" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Question Text *</label>
-                    <textarea id="teacher-dashboard-field-14" value={editingQ.text} onChange={(e) => setEditingQ({ ...editingQ, text: e.target.value })} rows={3} placeholder="Type the question here..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition resize-none"/>
+                    <FormattedTextarea id="teacher-dashboard-field-14" label="Question Text *" value={editingQ.text} onChange={(text) => setEditingQ({ ...editingQ, text })} rows={3} placeholder="Type the question here..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition resize-none"/>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -972,8 +1087,7 @@ export default function TeacherDashboard() {
                     </p>
 
                     <div>
-                      <label htmlFor="teacher-dashboard-field-16" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">प्रश्न (Question in Hindi)</label>
-                      <textarea id="teacher-dashboard-field-16" value={editingQ.textHi} onChange={(e) => setEditingQ({ ...editingQ, textHi: e.target.value })} rows={3} placeholder="यहाँ प्रश्न हिंदी में लिखें..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-orange-500 transition resize-none"/>
+                      <FormattedTextarea id="teacher-dashboard-field-16" label="प्रश्न (Question in Hindi)" value={editingQ.textHi} onChange={(textHi) => setEditingQ({ ...editingQ, textHi })} rows={3} placeholder="यहाँ प्रश्न हिंदी में लिखें..." className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-orange-500 transition resize-none"/>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
@@ -992,10 +1106,13 @@ export default function TeacherDashboard() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:auto-cols-fr sm:grid-flow-col gap-2.5">
+                    {/* A new question always goes to the bank too; an edit may stay in this paper only */}
+                    {questions.some((q) => q.uid === editingQ.uid) && (
                     <button onClick={() => saveQuestion(editingQ, false)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition">
                       <Save size={14}/> Save Question to Paper
                     </button>
+                    )}
                     <button onClick={() => saveQuestion(editingQ, true)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition">
                       <BookOpen size={14}/> Save to Paper &amp; Permanent Question Bank
                     </button>
@@ -1003,7 +1120,7 @@ export default function TeacherDashboard() {
                 </div>)}
 
               {/* Add Question button */}
-              {!editingQ && (<button onClick={() => setEditingQ(blankQuestion())} className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-sm font-bold hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:border-emerald-500 transition">
+              {!editingQ && !editing?.locked && (<button onClick={() => setEditingQ(blankQuestion())} className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-sm font-bold hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:border-emerald-500 transition">
                   <Plus size={16}/> Add Question
                 </button>)}
 
@@ -1013,7 +1130,7 @@ export default function TeacherDashboard() {
                   {questions.map((q, i) => (<div key={q.uid} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-start gap-3 shadow-sm">
                       <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-xs font-black shrink-0">{i + 1}</div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">{q.text}</p>
+                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-2"><FormattedText text={q.text} /></p>
                         <div className="flex gap-1.5 mt-1.5">
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">{q.section}</span>
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">+{q.marks} / -{q.negativeMarks}</span>
@@ -1023,13 +1140,13 @@ export default function TeacherDashboard() {
                       </div>
                       <div className="flex gap-1 shrink-0">
                         <button onClick={() => setEditingQ({ ...q })} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition"><Edit3 size={12}/></button>
-                        <button onClick={() => setQuestions((prev) => prev.filter((p) => p.uid !== q.uid))} className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-500 hover:bg-red-100 dark:hover:bg-red-500/20 transition"><Trash2 size={12}/></button>
+                        {!(editing?.locked && editing.sources[q.uid]) && <button aria-label={`Remove question ${i + 1}`} onClick={() => setQuestions((prev) => prev.filter((p) => p.uid !== q.uid))} className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-500 hover:bg-red-100 dark:hover:bg-red-500/20 transition"><Trash2 size={12}/></button>}
                       </div>
                     </div>))}
                 </div>)}
 
               {questions.length > 0 && !editingQ && (<button onClick={() => setStep(3)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">
-                  Preview & Publish <ChevronRight size={15}/>
+                  {editing ? "Preview & Save" : "Preview & Publish"} <ChevronRight size={15}/>
                 </button>)}
             </div>)}
 
@@ -1073,7 +1190,7 @@ export default function TeacherDashboard() {
                       <div className="flex items-start gap-3">
                         <span className="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-black flex items-center justify-center shrink-0">{i + 1}</span>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{q.text}</p>
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200"><FormattedText text={q.text} /></p>
                           <div className="grid grid-cols-2 gap-1.5 mt-2">
                             {[q.optionA, q.optionB, q.optionC, q.optionD].map((opt, oi) => (<div key={oi} className={`text-[11px] px-2 py-1 rounded-lg font-medium ${oi === q.correct ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold" : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400"}`}>
                                 {["A", "B", "C", "D"][oi]}) {opt}
@@ -1087,7 +1204,7 @@ export default function TeacherDashboard() {
 
               {publishError && <p role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-sm font-semibold text-red-700 dark:text-red-300">{publishError} Your questions are still here.</p>}
               <button onClick={handlePublish} disabled={publishing} className="disabled:opacity-60 w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-bold transition shadow-lg shadow-slate-900/15">
-                <Upload size={15}/> {publishing ? "Publishing..." : `Publish Exam Paper to ${myCourses.find((c) => c.id === testCourseId)?.title || testBatch}`}
+                <Upload size={15}/> {editing ? (publishing ? "Saving..." : "Save Changes to Published Test") : publishing ? "Publishing..." : `Publish Exam Paper to ${myCourses.find((c) => c.id === testCourseId)?.title || testBatch}`}
               </button>
             </div>)}
         </div>)}
@@ -1123,11 +1240,24 @@ export default function TeacherDashboard() {
                   className="pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs outline-none focus:border-emerald-500 w-64"
                 />
               </div>
-              <button onClick={() => { handleTabChange("builder"); setStep(1); }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
+              <button onClick={() => {
+                if (editing) {
+                  if (!window.confirm("Close the test you are editing without saving?")) return;
+                  closeEdit();
+                }
+                handleTabChange("builder");
+                setStep(1);
+              }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
                 <PlusCircle size={13}/> New Exam
               </button>
             </div>
           </div>
+
+          {savedNote && (<div role="status" className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center gap-3">
+              <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0"/>
+              <p className="flex-1 min-w-0 text-sm font-bold text-emerald-800 dark:text-emerald-300 break-words">{savedNote}</p>
+              <button type="button" aria-label="Close this message" onClick={() => setSavedNote("")} className="p-1.5 rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition"><X size={14}/></button>
+            </div>)}
 
           {filteredTestsList.length === 0 ? (<div className="rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
               <FileText size={36} className="mx-auto text-slate-300 dark:text-slate-600 mb-3"/>
@@ -1137,13 +1267,21 @@ export default function TeacherDashboard() {
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
                     <tr>
-                      {["Test ID", "Title", "Faculty", "Subject", "Duration", "Qs", "Marks", "Submissions", "Avg Score", ""].map((h) => (<th key={h} className="px-3 py-3 text-left font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>))}
+                      {["Test ID", "Title", "Action", "Faculty", "Subject", "Duration", "Qs", "Marks", "Submissions", "Avg Score"].map((h) => (<th key={h} className="px-3 py-3 text-left font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {filteredTestsList.map((t) => (<tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
                         <td className="px-3 py-3 font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">{t.testCode || t.id}</td>
                         <td className="px-3 py-3 font-bold text-slate-900 dark:text-white max-w-[180px] truncate">{t.title}</td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <button type="button" onClick={() => handleEditTest(t.id)} disabled={openingTestId !== null} aria-label={`Edit ${t.title}`} className="mr-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/20 disabled:opacity-60 font-bold transition">
+                            {openingTestId === t.id ? "Opening..." : "Edit"} <Edit3 size={10}/>
+                          </button>
+                          <Link href={`/mock-tests/${t.id}/take`} target="_blank" rel="opener" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition whitespace-nowrap">
+                            Preview <Eye size={10}/>
+                          </Link>
+                        </td>
                         <td className="px-3 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{t.createdByName || "GPA Faculty"}</td>
                         <td className="px-3 py-3 text-slate-500 dark:text-slate-400">{t.subject}</td>
                         <td className="px-3 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{t.duration}m</td>
@@ -1151,11 +1289,6 @@ export default function TeacherDashboard() {
                         <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">{t.totalMarks}</td>
                         <td className="px-3 py-3 font-bold text-emerald-700 dark:text-emerald-400">{t.submissions}</td>
                         <td className="px-3 py-3 font-bold text-slate-700 dark:text-slate-300">{t.avgScore}</td>
-                        <td className="px-3 py-3">
-                          <Link href={`/mock-tests/${t.id}/take`} target="_blank" rel="opener" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition whitespace-nowrap">
-                            Preview <Eye size={10}/>
-                          </Link>
-                        </td>
                       </tr>))}
                   </tbody>
                 </table>
@@ -1384,7 +1517,7 @@ export default function TeacherDashboard() {
                         <div className="flex flex-col-reverse items-start sm:flex-row sm:justify-between gap-2 gap-3">
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">
                             <span className="font-bold text-slate-500 dark:text-slate-400 mr-2">Q{q.qNum ?? (qIdx + 1)}.</span>
-                            {q.text}
+                            <FormattedText text={q.text} />
                           </p>
                           <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-black ${
                             q.isUnattempted ? "bg-slate-200 dark:bg-slate-800 text-slate-600" : q.isCorrect !== false ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400" : "bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400"
@@ -1608,7 +1741,7 @@ export default function TeacherDashboard() {
         const filteredQuestions = activeQuestionsSource.filter((q) => {
           const matchSec = qbSectionFilter === "All" || (q.section || "").toLowerCase() === qbSectionFilter.toLowerCase();
           const matchSearch = !searchTerm ||
-            `${q.text || ""} ${q.optionA || ""} ${q.optionB || ""} ${q.optionC || ""} ${q.optionD || ""} ${q.section || ""} ${q.stream || ""} ${q.bankTitle || ""} ${q.createdByName || ""}`.toLowerCase().includes(searchTerm);
+            `${plainText(q.text)} ${q.optionA || ""} ${q.optionB || ""} ${q.optionC || ""} ${q.optionD || ""} ${q.section || ""} ${q.stream || ""} ${q.bankTitle || ""} ${q.createdByName || ""}`.toLowerCase().includes(searchTerm);
           return matchSec && matchSearch;
         });
 
@@ -1787,7 +1920,7 @@ export default function TeacherDashboard() {
                       </div>
 
                       <p className="text-sm font-bold text-slate-900 dark:text-white">
-                        Q{idx + 1}. {q.text}
+                        Q{idx + 1}. <FormattedText text={q.text} />
                       </p>
 
                       {q.imageUrl && (

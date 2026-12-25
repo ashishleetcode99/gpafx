@@ -12,6 +12,7 @@ import CourseApprovals from "@/components/CourseApprovals";
 import Coupons from "@/components/Coupons";
 import AdminTestimonials from "@/components/AdminTestimonials";
 import AddTeacher from "@/components/AddTeacher";
+import FormattedText from "@/components/FormattedText";
 import { GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
 import { Users, GraduationCap, BookOpen, Award, Video, Search, ShieldOff, ShieldCheck, ExternalLink, Plus, Upload, BarChart3, X, Palette, Flame, Trash2, RotateCcw, Check, LayoutGrid, Radio, Megaphone, Send, Bell, RefreshCw, CheckCircle2, QrCode, Lock, Unlock, Eye, Clock, ShieldAlert } from "lucide-react";
 import { fetchNotifications, broadcastNotification, deleteNotification, fetchAllUsersAdmin, banUserAdmin, fetchPaymentSettings, updatePaymentSettings, fetchMockTests, fetchTeacherSubmissions, toggleMockTestResults, fetchExamSettingsApi, updateExamSettingsApi, deleteTestAttemptApi } from "@/api/apiClient";
@@ -1420,7 +1421,7 @@ export default function AdminDashboard() {
                                   {isUnanswered ? "Unattempted" : isRight ? "Correct" : "Incorrect"}
                                 </span>
                               </div>
-                              <p className="text-sm font-semibold text-slate-900 dark:text-white">{q.question || q.text}</p>
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white"><FormattedText text={q.question || q.text} /></p>
                               {q.imageUrl && (
                                 <div className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-sm">
                                   <img src={q.imageUrl} alt={`Question ${idx + 1} diagram`} className="max-h-44 w-auto rounded object-contain" />

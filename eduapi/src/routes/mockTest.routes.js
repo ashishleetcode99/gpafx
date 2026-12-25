@@ -8,6 +8,7 @@ router.get('/', optionalAuth, rateLimitTestRead, mockTestController.getMockTests
 router.post('/', requireAuth, requireRole('teacher', 'admin'), mockTestController.createMockTest);
 router.get('/history/:studentId', requireAuth, rateLimitTestRead, mockTestController.getStudentHistory);
 router.get('/:id', optionalAuth, rateLimitTestRead, mockTestController.getMockTestById);
+router.put('/:id', requireAuth, requireRole('teacher', 'admin'), mockTestController.updateMockTest);
 router.post('/:id/start', requireAuth, rateLimitTestRead, mockTestController.startExam);
 router.get('/:id/session', requireAuth, rateLimitTestRead, mockTestController.getExamSession);
 router.post('/:id/session/sync', requireAuth, rateLimitTestSync, mockTestController.syncExamSession);

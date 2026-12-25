@@ -668,6 +668,15 @@ class DatabaseStore {
     }
   }
 
+  updateAttempt(attemptId, patch) {
+    const idx = this.data.testAttempts.findIndex((a) => a.id === attemptId);
+    if (idx === -1) return null;
+    this.data.testAttempts[idx] = { ...this.data.testAttempts[idx], ...patch };
+    this.save();
+    TestAttempt.updateOne({ id: attemptId }, { $set: patch }).catch(e => console.error('MongoDB TestAttempt Update error:', e.message));
+    return this.data.testAttempts[idx];
+  }
+
   deleteAttemptById(attemptId) {
     if (!Array.isArray(this.data.testAttempts)) return null;
     const target = this.data.testAttempts.find((a) => a.id === attemptId);

@@ -5,20 +5,8 @@ import { recordAuditLog } from '../middleware/auth.middleware.js';
 
 const SWEEP_MS = 30 * 1000;
 
-/** Grades an open attempt, saves the result and closes the attempt. `sent` is what the browser submitted. */
-export function gradeAttempt(test, session, sent = {}, submittedAt = new Date()) {
-  // After the deadline or the last warning, only the answers already saved on the server count
-  const { studentId } = session;
-  const isLate = isPastDeadline(session);
-  const source = isLate || warningsUsedUp(test, session) ? session : sent;
-  const selectedAnswers = source.selectedAnswers || {};
-  const questionStatus = source.questionStatus || {};
-  const violationLog = mergeViolationLog(session.violationLog, sent.violationLog);
-  const violationsCount = Math.max(session.violationsCount || 0, Number(sent.violationsCount) || 0, violationLog.length);
-  const violationTerminated = sent.violationTerminated === true || warningsUsedUp(test, { violationsCount });
-  const endedAt = Math.min(Date.now(), Date.parse(session.deadlineAt));
-  const timeSpent = Math.max(0, Math.round((endedAt - Date.parse(session.startedAt)) / 1000));
-
+/** Marks the answers against the paper as it is now. Also used again when a teacher corrects the paper. */
+export function scoreAnswers(test, selectedAnswers = {}, questionStatus = {}) {
   // Server-side TCS iON objective & section-wise evaluation
   let correctCount = 0;
   let wrongCount = 0;
@@ -85,6 +73,39 @@ export function gradeAttempt(test, session, sent = {}, submittedAt = new Date())
   const accuracy = attemptedCount > 0 ? Math.round((correctCount / attemptedCount) * 100) : 0;
   const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
 
+  return {
+    totalQuestions: questions.length,
+    answeredCount: attemptedCount,
+    correctCount,
+    wrongCount,
+    unattempted,
+    score,
+    totalScore: score,
+    marks: score,
+    totalMarks,
+    accuracy,
+    percentage,
+    sectionResults,
+  };
+}
+
+/** Grades an open attempt, saves the result and closes the attempt. `sent` is what the browser submitted. */
+export function gradeAttempt(test, session, sent = {}, submittedAt = new Date()) {
+  // After the deadline or the last warning, only the answers already saved on the server count
+  const { studentId } = session;
+  const isLate = isPastDeadline(session);
+  const source = isLate || warningsUsedUp(test, session) ? session : sent;
+  const selectedAnswers = source.selectedAnswers || {};
+  const questionStatus = source.questionStatus || {};
+  const violationLog = mergeViolationLog(session.violationLog, sent.violationLog);
+  const violationsCount = Math.max(session.violationsCount || 0, Number(sent.violationsCount) || 0, violationLog.length);
+  const violationTerminated = sent.violationTerminated === true || warningsUsedUp(test, { violationsCount });
+  const endedAt = Math.min(Date.now(), Date.parse(session.deadlineAt));
+  const timeSpent = Math.max(0, Math.round((endedAt - Date.parse(session.startedAt)) / 1000));
+
+  const graded = scoreAnswers(test, selectedAnswers, questionStatus);
+  const { score, totalMarks, correctCount, totalQuestions } = graded;
+
   const user = db.getUserById(studentId) || db.getUserByEmail(studentId);
 
   const resultData = {
@@ -99,18 +120,7 @@ export function gradeAttempt(test, session, sent = {}, submittedAt = new Date())
     testId: test.id,
     testTitle: test.title,
     subject: test.subject,
-    totalQuestions: questions.length,
-    answeredCount: attemptedCount,
-    correctCount,
-    wrongCount,
-    unattempted,
-    score,
-    totalScore: score,
-    marks: score,
-    totalMarks,
-    accuracy,
-    percentage,
-    sectionResults,
+    ...graded,
     timeSpent,
     violations: violationsCount,
     warnings: violationsCount,
@@ -134,7 +144,7 @@ export function gradeAttempt(test, session, sent = {}, submittedAt = new Date())
     actorId: user?.id || studentId,
     actorRole: user?.role || 'student',
     targetId: test.id,
-    details: `Score ${score}/${totalMarks} (${correctCount}/${questions.length} correct, ${violationsCount} warnings)`,
+    details: `Score ${score}/${totalMarks} (${correctCount}/${totalQuestions} correct, ${violationsCount} warnings)`,
     status: violationTerminated ? 'terminated' : 'success',
   });
 

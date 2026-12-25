@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import FormattedText from "@/components/FormattedText";
 import { getTestById } from "@/utils/content-store";
 import { useAuth } from "@/context/AuthContext";
 import { fetchMockTestById, fetchMockTestResult } from "@/api/apiClient";
@@ -383,7 +384,7 @@ export default function ResultPage({ params }) {
 
                   {/* Question Text */}
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-relaxed">
-                    {q.question || q.text}
+                    <FormattedText text={q.question || q.text} />
                   </h3>
 
                   {q.imageUrl && (

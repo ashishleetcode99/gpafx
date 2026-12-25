@@ -26,7 +26,8 @@ export default function DashboardTabs({ tabs, active, onChange, tone = "red", la
   }, [active]);
 
   return (
-    <nav aria-label={label} className="sticky top-0 z-20 bg-slate-50 dark:bg-slate-950 pt-1 pb-3 border-b border-slate-200 dark:border-slate-800 mb-6">
+    // Phones: stick under the 60px top bar. Desktop: -top-8 cancels main's lg:p-8, so nothing shows above the tabs.
+    <nav aria-label={label} className="sticky top-[60px] lg:-top-8 z-20 -mx-1 px-1 bg-slate-50 dark:bg-slate-950 pt-1 lg:pt-3 lg:-mt-2 pb-3 border-b border-slate-200 dark:border-slate-800 mb-6">
       <div ref={listRef} className="relative flex gap-1 overflow-x-auto no-scrollbar p-0.5">
         {tabs.map((t) => (
           <button

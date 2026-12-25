@@ -278,6 +278,10 @@ export async function publishTeacherTest(payload) {
     addPublishedTest(saved);
     return saved;
 }
+/** A published test with its answers, for its teacher. Throws rather than opening an old local copy. */
+export const fetchTestForEdit = (id) => getJson(`/mock-tests/${encodeURIComponent(id)}`, "The test could not be opened. Please try again.");
+export const updateTeacherTest = (id, changes) =>
+    sendJson("PUT", `/mock-tests/${encodeURIComponent(id)}`, changes, "The changes were not saved. Please try again.");
 export async function fetchTeacherVideos(batch) {
     try {
         const params = batch ? `?batch=${encodeURIComponent(batch)}` : "";

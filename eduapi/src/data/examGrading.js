@@ -14,7 +14,8 @@ export function scoreAnswers(test, selectedAnswers = {}, questionStatus = {}) {
   const questions = test.questions || [];
   const sectionBuckets = {};
 
-  questions.forEach((q, idx) => {
+  questions.forEach((saved, idx) => {
+    const q = saved || {}; // an empty question keeps its place, because answers point at places
     const secId = q.sectionId || q.section || "sec_general";
     const secName = q.sectionName || q.section || test.subject || "General";
     if (!sectionBuckets[secId]) {

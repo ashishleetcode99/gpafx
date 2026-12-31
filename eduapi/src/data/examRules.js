@@ -47,15 +47,20 @@ export const isPastDeadline = (session, now = Date.now()) =>
 /** Marks for a right and a wrong answer. A question without its own marks gets an equal share of the total. */
 export function marksFor(test, question) {
   const count = test.questions?.length;
-  const marks = typeof question.marks === 'number' ? question.marks : test.totalMarks && count ? test.totalMarks / count : 1;
-  const negativeMarks = typeof question.negativeMarks === 'number' ? question.negativeMarks : marks * 0.25;
+  const marks = typeof question?.marks === 'number' ? question.marks : test.totalMarks && count ? test.totalMarks / count : 1;
+  const negativeMarks = typeof question?.negativeMarks === 'number' ? question.negativeMarks : marks * 0.25;
   return { marks, negativeMarks };
 }
+
+/** Whether these can be saved as a paper: a list with at least one question, and nothing in it but questions. */
+export const isQuestionList = (questions) =>
+  Array.isArray(questions) && questions.length > 0 && questions.every((q) => q && typeof q === 'object' && !Array.isArray(q));
 
 /** Each different marking in the paper, as shown to students. Most papers have just one. */
 export function markingOf(test) {
   const found = new Map();
-  for (const question of test.questions || []) {
+  for (const question of Array.isArray(test.questions) ? test.questions : []) {
+    if (!question) continue; // one empty question saved earlier must not break the whole list
     const { marks, negativeMarks } = marksFor(test, question);
     const shown = { marks: Number(marks.toFixed(2)), negativeMarks: Number(negativeMarks.toFixed(2)) };
     found.set(`${shown.marks}/${shown.negativeMarks}`, shown);

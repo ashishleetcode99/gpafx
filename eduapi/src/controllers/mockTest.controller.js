@@ -1,6 +1,6 @@
 import { db } from '../data/dbStore.js';
 import { canManageMaterial, canUseMaterial, courseForMaterial } from '../data/courseAccess.js';
-import { DEFAULT_MAX_WARNINGS, HIGHEST_MAX_WARNINGS, deadlineFor, isPastDeadline, isValidMaxWarnings, markingOf, marksFor, secondsLeft, startBlockedReason, mergeViolationLog, warningsUsedUp } from '../data/examRules.js';
+import { DEFAULT_MAX_WARNINGS, HIGHEST_MAX_WARNINGS, deadlineFor, isPastDeadline, isQuestionList, isValidMaxWarnings, markingOf, marksFor, secondsLeft, startBlockedReason, mergeViolationLog, warningsUsedUp } from '../data/examRules.js';
 import { gradeAttempt } from '../data/examGrading.js';
 import { editTest, questionsLocked } from '../data/testEdit.js';
 import { cleanTitle } from '../data/testTitle.js';
@@ -27,7 +27,7 @@ const stripAnswerKey = ({ correctAnswer, correct, blankAnswer, explanation, expl
 const withMarks = (test) => ({
   ...test,
   marking: markingOf(test),
-  questions: (test.questions || []).map((q) => {
+  questions: (Array.isArray(test.questions) ? test.questions : []).map((q) => {
     const { marks, negativeMarks } = marksFor(test, q);
     return { ...q, marks: Number(marks.toFixed(2)), negativeMarks: Number(negativeMarks.toFixed(2)) };
   }),
@@ -402,6 +402,9 @@ export const createMockTest = (req, res) => {
     const title = cleanTitle(payload.title);
     if (!title || !payload.questions || !payload.questions.length) {
       return res.status(400).json({ success: false, message: "Test title and questions are required" });
+    }
+    if (!isQuestionList(payload.questions)) {
+      return res.status(400).json({ success: false, message: "Questions must be a list, and none of them can be empty" });
     }
 
     const { courseId, error } = courseForMaterial(req.authUser, payload.courseId);

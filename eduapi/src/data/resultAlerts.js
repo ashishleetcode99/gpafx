@@ -4,7 +4,8 @@ const TITLE = 'Exam Results Released: ';
 
 /** The test whose results a notification announces, or null for any other notification. */
 export const resultAlertTestId = (n) =>
-  (n.title?.startsWith(TITLE) && n.actionUrl?.match(/^\/mock-tests\/([^/]+)\/result$/)?.[1]) || null;
+  (typeof n.title === 'string' && typeof n.actionUrl === 'string' && n.title.startsWith(TITLE)
+    && n.actionUrl.match(/^\/mock-tests\/([^/]+)\/result$/)?.[1]) || null;
 
 const alertsFor = (testId) => db.getNotifications().filter((n) => resultAlertTestId(n) === testId);
 

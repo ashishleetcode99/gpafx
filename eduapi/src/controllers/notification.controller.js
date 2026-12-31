@@ -53,6 +53,9 @@ export const createNotification = async (req, res) => {
         message: 'Title and message are required for notification'
       });
     }
+    if (typeof title !== 'string' || typeof message !== 'string') {
+      return res.status(400).json({ success: false, message: 'Title and message must be text' });
+    }
 
     const created = db.createNotification({
       title,

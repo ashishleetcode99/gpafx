@@ -75,3 +75,21 @@ test('reading a notification counts only for the person who read it', async () =
   assert.equal(await unread('bala'), 0);
   assert.equal(await unread('asha'), 3);
 });
+
+test('a title or message that is not text is refused, and one saved earlier does not break the list', async () => {
+  const post = (title, message) => call('POST', '', 'boss', { title, message, targetAudience: 'all' });
+  db.data.notifications = [];
+  for (const [title, message] of [[5, 'm'], [{ a: 1 }, 'm'], [['x'], 'm'], ['t', 5], ['t', { a: 1 }]]) {
+    const refused = await post(title, message);
+    assert.deepEqual([refused.status, refused.message], [400, 'Title and message must be text']);
+  }
+  assert.equal(db.data.notifications.length, 0);
+  assert.equal((await post('good', 'm')).status, 201);
+
+  db.createNotification({ title: 5, message: 'm' });
+  db.createNotification({ title: 'Exam Results Released: X', message: 'm', actionUrl: 7 });
+  for (const as of [undefined, 'asha', 'boss']) {
+    const list = await call('GET', '', as);
+    assert.deepEqual([list.status, list.count], [200, 3]);
+  }
+});

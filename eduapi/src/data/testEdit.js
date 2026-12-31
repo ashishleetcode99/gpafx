@@ -1,5 +1,5 @@
 import { db } from './dbStore.js';
-import { HIGHEST_MAX_WARNINGS, isValidMaxWarnings, marksFor, parseExamTime } from './examRules.js';
+import { HIGHEST_MAX_WARNINGS, isQuestionList, isValidMaxWarnings, marksFor, parseExamTime } from './examRules.js';
 import { scoreAnswers } from './examGrading.js';
 import { cleanTitle } from './testTitle.js';
 
@@ -49,6 +49,7 @@ function questionError(q, number) {
 function editQuestions(test, sent, locked) {
   const old = test.questions || [];
   if (!Array.isArray(sent) || !sent.length) return { error: 'The test needs at least one question.' };
+  if (!isQuestionList(sent)) return { error: 'One of the questions is empty or could not be read.' };
 
   const hasFields = (q) => QUESTION_FIELDS.some((f) => q?.[f] !== undefined);
   const samePlaces = sent.length === old.length && sent.every((q, i) => q?.sourceIndex === i);
@@ -60,7 +61,7 @@ function editQuestions(test, sent, locked) {
   const sectionOf = (q) => q.sectionName || q.section || test.subject || 'General';
   const sectionIds = new Map();
   (test.sections || []).forEach((s) => sectionIds.set(s.name, s.id));
-  old.forEach((q) => { if (q.sectionId) sectionIds.set(sectionOf(q), q.sectionId); });
+  old.forEach((q) => { if (q?.sectionId) sectionIds.set(sectionOf(q), q.sectionId); });
 
   const used = new Set();
   const questions = [];
@@ -81,7 +82,7 @@ function editQuestions(test, sent, locked) {
       }
       const error = questionError(question, i + 1);
       if (error) return { error };
-      if (locked && optionsMoved(source.options, question.options)) {
+      if (locked && optionsMoved(source?.options, question.options)) {
         return { status: 409, error: `Question ${i + 1}: students have already answered by option place, so options cannot change places. Mark a different correct answer instead.` };
       }
     }

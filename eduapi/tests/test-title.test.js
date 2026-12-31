@@ -46,6 +46,18 @@ test('saved tests are cleaned everywhere their title is repeated', () => {
   assert.deepEqual(data.notifications[0], { title: 'New: Maths - Easy', message: 'my_file stays' });
 });
 
+test('a damaged entry saved earlier does not stop the cleaning of the others', () => {
+  const data = {
+    mockTests: [null, { id: 't', title: 'Maths _ Easy' }],
+    testAttempts: [null, { testTitle: 'Maths _ Easy' }],
+    notifications: [null, { title: 5, message: { a: 1 } }, { title: 'New: Maths _ Easy', message: 7 }],
+  };
+  cleanSavedTitles(data);
+  assert.equal(data.mockTests[1].title, 'Maths - Easy');
+  assert.equal(data.testAttempts[1].testTitle, 'Maths - Easy');
+  assert.deepEqual(data.notifications, [null, { title: 5, message: { a: 1 } }, { title: 'New: Maths - Easy', message: 7 }]);
+});
+
 test('a new title and an edited title are cleaned, and only staff can save one', async () => {
   const send = async (method, path, who, body) => {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/mock-tests${path}`, {

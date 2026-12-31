@@ -329,3 +329,39 @@ test('the teacher chooses how many warnings end the exam', async () => {
   await sync('ravi', { violationsCount: 4 });
   assert.equal((await submit('ravi', { 0: 1, 1: 0 })).data.terminated, false);
 });
+
+test('a paper with an empty question is refused when it is published or edited', async () => {
+  const [good] = paper().questions;
+  const publish = (questions) => call('POST', '/', 'teach', { title: 'New paper', totalMarks: 2, questions });
+  for (const wrong of [[good, null], [good, 'Q2'], [good, []], 'Q1', { length: 1 }]) {
+    assert.equal((await publish(wrong)).status, 400, JSON.stringify(wrong));
+  }
+  assert.equal(db.data.mockTests.length, 1);
+  assert.equal((await publish([good])).data.questions.length, 1);
+
+  usePaper({ createdBy: 'teach' });
+  const edited = await call('PUT', '/t1', 'teach', { questions: [{ sourceIndex: 0 }, null] });
+  assert.equal(edited.status, 400);
+  assert.match(edited.message, /empty/);
+  assert.equal(db.data.mockTests[0].questions.length, 2);
+});
+
+test('an empty question saved earlier breaks neither the list, the exam nor the scoring', async () => {
+  const [q1, q2] = paper().questions;
+  const own = { marks: 2, negativeMarks: 1 };
+  usePaper({ createdBy: 'teach', totalMarks: 4, questions: [{ ...q1, ...own }, null, { ...q2, ...own }] });
+  db.data.mockTests.push(paper({ id: 't2', slug: 't2-slug', createdBy: 'teach' }));
+
+  for (const as of [undefined, 'meera', 'teach']) {
+    const list = await call('GET', '/', as);
+    assert.deepEqual([list.status, list.count], [200, 2]);
+    assert.deepEqual(list.data[0].marking, [own]);
+  }
+  assert.equal((await call('GET', '/t1', 'teach')).status, 200);
+
+  // Answers point at places, so the question after the empty one must stay third
+  const { questions } = (await start('meera')).data.test;
+  assert.deepEqual([questions.length, questions[0].question, questions[2].question], [3, 'Q1', 'Q2']);
+  const result = scoreAnswers(db.data.mockTests[0], { 0: 1, 2: 0 });
+  assert.deepEqual([result.score, result.correctCount, result.unattempted], [4, 2, 1]);
+});

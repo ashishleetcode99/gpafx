@@ -7,7 +7,8 @@ const PROFILE_EXTRA_PREFIX = "gpa_profile_extra_";
 const USERS_KEY = "gpa_user_registry_v2";
 const VIOLATIONS_PREFIX = "gpa_violations_";
 const STREAK_PREFIX = "gpa_streak_";
-const RESOURCES_OPENED_PREFIX = "gpa_resources_opened_";
+// The older key "gpa_resources_opened_" was set by only looking at the Resources tab, so it is not read
+const RESOURCES_OPENED_PREFIX = "gpa_resource_used_";
 const MARQUEE_KEY = "gpa_marquee_items";
 const EXAM_CATEGORIES_KEY = "gpa_exam_categories";
 function readJSON(key) {
@@ -175,6 +176,7 @@ export function touchStreak(studentId) {
 export function hasOpenedResources(studentId) {
     return readJSON(RESOURCES_OPENED_PREFIX + studentId) ?? false;
 }
+/** Call when the student opens, plays or downloads a material, not when they only look at the list. */
 export function markResourcesOpened(studentId) {
     writeJSON(RESOURCES_OPENED_PREFIX + studentId, true);
     return true;

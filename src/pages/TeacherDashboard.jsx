@@ -14,7 +14,7 @@ import { HIGHEST_MAX_WARNINGS, violationLabel, warningLimit } from "@/utils/exam
 import { plainText } from "@/utils/questionFormat";
 import { openForEdit, questionsToSend, toPaperQuestion, toTimeField } from "@/utils/testEdit";
 import { parseQuestionSheet, downloadQuestionSheet, formatTestTime } from "@/utils/questionSheet";
-import { LayoutDashboard, PlusCircle, Award, Users, Video, Trash2, ChevronRight, CheckCircle2, Upload, Eye, Plus, FileText, ArrowRight, ShieldAlert, Save, Edit3, X, User, Download, FileSpreadsheet, Calendar, Lock, Unlock, Shuffle, AlertTriangle, Clock, BookOpen, Image as ImageIcon, Search } from "lucide-react";
+import { LayoutDashboard, PlusCircle, Award, Users, Video, Trash2, ChevronRight, CheckCircle2, Upload, Eye, Plus, FileText, ArrowRight, ShieldAlert, Edit3, X, User, Download, FileSpreadsheet, Calendar, Lock, Unlock, Shuffle, AlertTriangle, Clock, BookOpen, Image as ImageIcon, Search } from "lucide-react";
 const TABS = [
     { id: "overview", label: "Overview", icon: <LayoutDashboard size={15}/> },
     { id: "courses", label: "My Courses", icon: <BookOpen size={15}/> },
@@ -232,10 +232,11 @@ export default function TeacherDashboard() {
             setPublishing(false);
         }
         setTests((prev) => [saved, ...prev.filter((t) => t.id !== saved.id)]);
+        savePaperToBank(questions);
         // Enterprise notification broadcast for newly released test paper
         try {
             await broadcastNotification({
-                title: `New Test Paper Released: ${newTest.title}`,
+                title: `New Test Paper Released: ${saved.title}`,
                 message: `Faculty ${user?.name || "Teacher"} has published a new ${newTest.duration || 120}-min exam. Begin your attempt now!`,
                 category: "exams",
                 targetAudience: "students",
@@ -351,6 +352,7 @@ export default function TeacherDashboard() {
         } finally {
             setPublishing(false);
         }
+        savePaperToBank(questions);
         const { regraded, ...test } = saved;
         setTests((prev) => prev.map((t) => (t.id === test.id ? test : t)));
         setSavedNote(`Changes to "${test.title}" are saved.${regraded ? ` Marks were updated for ${regraded} submitted ${regraded === 1 ? "attempt" : "attempts"}.` : ""}`);
@@ -519,38 +521,49 @@ export default function TeacherDashboard() {
         }
     };
     // ── Add / save question ──
-    const saveQuestion = async (q, alsoSaveToBank = false) => {
+    // One bank per teacher and stream, so typed questions do not each open a bank of their own
+    const saveToMyBank = async (list) => {
+        const saved = await saveToQuestionBankApi({
+            questions: list.map(({ bankItemId, ...q }) => (bankItemId ? { ...q, id: bankItemId } : q)),
+            bankId: `qb_manual_${user?.id || "faculty"}_${testStream}`,
+            bankTitle: `Manual Questions (${testStream})`,
+            stream: testStream,
+            subject: testSubject,
+            source: "manual",
+        });
+        const qb = await fetchQuestionBankApi();
+        setQuestionBank(Array.isArray(qb) ? qb : []);
+        return saved;
+    };
+    const saveQuestion = async (q) => {
         if (!q.text || !q.optionA || !q.optionB || !q.optionC || !q.optionD)
             return;
-        setQuestions((prev) => {
-            const idx = prev.findIndex((p) => p.uid === q.uid);
-            if (idx >= 0) {
-                const n = [...prev];
-                n[idx] = q;
-                return n;
-            }
-            return [...prev, q];
-        });
-        if (alsoSaveToBank) {
-            try {
-                // One bank per teacher and stream, so typed questions do not each open a bank of their own
-                await saveToQuestionBankApi({
-                    questions: [q],
-                    bankId: `qb_manual_${user?.id || "faculty"}_${testStream}`,
-                    bankTitle: `Manual Questions (${testStream})`,
-                    stream: testStream,
-                    subject: testSubject,
-                    source: "manual",
-                });
-                const qb = await fetchQuestionBankApi();
-                setQuestionBank(Array.isArray(qb) ? qb : []);
-            } catch (err) {
-                console.error("Question bank save failed:", err);
-                alert(`The question is in this paper, but it was NOT saved to the Question Bank: ${err.message}\n\nThe form is still open, so you can try again.`);
-                return;
-            }
+        const putInPaper = (question) => setQuestions((prev) => (prev.some((p) => p.uid === question.uid)
+            ? prev.map((p) => (p.uid === question.uid ? question : p))
+            : [...prev, question]));
+        putInPaper(q);
+        try {
+            const [item] = await saveToMyBank([q]);
+            // Remembered, so correcting this question updates its bank copy instead of adding another
+            putInPaper({ ...q, bankItemId: item?.id });
+        } catch (err) {
+            console.error("Question bank save failed:", err);
+            alert(`The question is in this paper, but it was NOT saved to the Question Bank: ${err.message}\n\nThe form is still open, so you can try again.`);
+            return;
         }
         setEditingQ(null);
+    };
+    /** Puts the questions of a saved test in the bank, except those already there. */
+    const savePaperToBank = async (paper) => {
+        const sameQuestion = (q) => JSON.stringify([q.text, q.optionA, q.optionB, q.optionC, q.optionD].map((v) => String(v ?? "").trim().toLowerCase()));
+        try {
+            const inBank = new Set((await fetchQuestionBankApi()).map(sameQuestion));
+            const missing = paper.filter((q) => q.text?.trim() && !inBank.has(sameQuestion(q)));
+            if (missing.length) await saveToMyBank(missing);
+        } catch (err) {
+            console.error("Question bank save failed:", err);
+            alert(`The test is saved, but its questions were NOT saved to the Question Bank: ${err.message}`);
+        }
     };
     // ── Assign video ──
     const handleAssignVideo = async (e) => {
@@ -1106,14 +1119,8 @@ export default function TeacherDashboard() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:auto-cols-fr sm:grid-flow-col gap-2.5">
-                    {/* A new question always goes to the bank too; an edit may stay in this paper only */}
-                    {questions.some((q) => q.uid === editingQ.uid) && (
-                    <button onClick={() => saveQuestion(editingQ, false)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition">
-                      <Save size={14}/> Save Question to Paper
-                    </button>
-                    )}
-                    <button onClick={() => saveQuestion(editingQ, true)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition">
+                  <div>
+                    <button onClick={() => saveQuestion(editingQ)} disabled={!editingQ.text || !editingQ.optionA || !editingQ.optionB || !editingQ.optionC || !editingQ.optionD} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition">
                       <BookOpen size={14}/> Save to Paper &amp; Permanent Question Bank
                     </button>
                   </div>

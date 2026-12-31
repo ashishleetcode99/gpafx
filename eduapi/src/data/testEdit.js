@@ -1,6 +1,7 @@
 import { db } from './dbStore.js';
 import { HIGHEST_MAX_WARNINGS, isValidMaxWarnings, marksFor, parseExamTime } from './examRules.js';
 import { scoreAnswers } from './examGrading.js';
+import { cleanTitle } from './testTitle.js';
 
 // Editing a published test. Students' saved answers point at a question's place in the paper
 // and an option's place in the question, so once a student has started, those places are fixed.
@@ -118,7 +119,7 @@ function editSettings(test, sent) {
   const patch = {};
   for (const field of ['title', 'stream', 'subject', 'batch']) {
     if (sent[field] === undefined) continue;
-    patch[field] = String(sent[field]).trim();
+    patch[field] = field === 'title' ? cleanTitle(sent.title) : String(sent[field]).trim();
     if (!patch[field]) return { error: `The ${field} cannot be empty.` };
   }
   if (sent.summary !== undefined) patch.summary = String(sent.summary);

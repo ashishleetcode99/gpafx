@@ -1,10 +1,13 @@
 import { db } from '../data/dbStore.js';
 import { canStudyCourse } from '../data/courseAccess.js';
+import { announcesOwnResult, resultAlertTestId } from '../data/resultAlerts.js';
 
 /** Whether a notification is addressed to this account, or to a visitor when there is none. */
 function isAddressedTo(user, n) {
   if (n.targetAudience === 'user') return Boolean(user) && n.userId === user.id;
   if (n.courseId && !(user && canStudyCourse(user, db.getCourseByIdOrSlug(n.courseId)))) return false;
+  const testId = resultAlertTestId(n);
+  if (testId && !(user && announcesOwnResult(user, n, testId))) return false;
   // Staff pick "students" or "teachers"; accounts have the role "student" or "teacher"
   return n.targetAudience === 'all' || (Boolean(user) && [user.role, `${user.role}s`].includes(n.targetAudience));
 }

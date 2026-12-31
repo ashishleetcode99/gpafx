@@ -8,6 +8,7 @@ import AiExamNotice, { ExamWatermark } from "@/components/AiExamNotice";
 import FormattedText from "@/components/FormattedText";
 import BrandName from "@/components/BrandName";
 import {
+  CameraPicture,
   CandidatePhoto,
   countStatuses,
   EXAM_STATUSES,
@@ -18,8 +19,10 @@ import {
   StatusShape,
 } from "@/components/ExamScreenParts";
 import { EXAM_VIOLATIONS, warningLimit } from "@/utils/examViolations";
-import { canUseFullscreen, leaveFullscreen, lockKeyboard, useExamGuard } from "@/utils/useExamGuard";
+import { canUseFullscreen, enterFullscreen, hasSecondScreen, leaveFullscreen, lockKeyboard, useExamGuard } from "@/utils/useExamGuard";
+import { CAMERA_MESSAGES, useExamCamera } from "@/utils/useExamCamera";
 import { flagViolation, recordAttempt } from "@/utils/content-store";
+import { markingLabel } from "@/utils/marking";
 import { fetchExamInfo, startExam, fetchExamSessionApi, syncExamSessionApi, submitMockTest } from "@/api/apiClient";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, FileText, Info, RefreshCw, ShieldAlert, X } from "lucide-react";
 
@@ -28,6 +31,9 @@ const examTime = (value) => {
   const date = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}+05:30`);
   return date.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 };
+
+// A browser prompt that is never answered must not hold the student for ever
+const within = (promise, ms) => Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
 
 function normalizeQuestions(rawTest) {
   const qs = Array.isArray(rawTest?.questions) ? rawTest.questions : [];
@@ -150,10 +156,7 @@ export default function TakeTestPage({ params }) {
   const [showInstructionsModal, setShowInstructionsModal] = useState(false);
 
   // Anti-Cheating & Webcam State
-  const [cameraStream, setCameraStream] = useState(null);
-  const [cameraError, setCameraError] = useState(false);
-  const [promptsSettled, setPromptsSettled] = useState(false); // camera and keyboard permission prompts answered
-  const [guardArmed, setGuardArmed] = useState(false);
+  const { stream: cameraStream, status: cameraStatus, startCamera } = useExamCamera();
   const [warningCount, setWarningCount] = useState(0);
   const [violationLog, setViolationLog] = useState([]); // [{ type, at }]
   const [blockedNotice, setBlockedNotice] = useState(false);
@@ -161,7 +164,6 @@ export default function TakeTestPage({ params }) {
   const [warningMessage, setWarningMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null); // { message, violationTerminated }
-  const videoRef = useRef(null);
   const submittingRef = useRef(false); // blocks a second submit before isSubmitting re-renders
   const terminationTimerRef = useRef(null);
   const blockedTimerRef = useRef(null);
@@ -228,21 +230,25 @@ export default function TakeTestPage({ params }) {
       return;
     }
     if (starting) return;
+    if (isProctored && hasSecondScreen()) {
+      setStartError("A second screen is connected. Disconnect it, then start the test.");
+      return;
+    }
     setStarting(true);
     setStartError("");
-    // Full screen must be asked for before waiting on the server, while the click still counts
-    // A browser that never answers must not hold the student here while the clock runs
-    const fullscreenReady = isProctored
-      ? Promise.race([requestFullscreen(), new Promise((resolve) => setTimeout(resolve, 3000))])
-      : null;
     try {
+      // Full screen is asked for first, while the click still counts, and before the clock starts
+      if (isProctored) {
+        if (canUseFullscreen() && !(await within(enterFullscreen(), 5000))) {
+          throw new Error("Full screen did not open, so the test was not started. Press the button again, or open this page in Chrome or Edge.");
+        }
+        await within(lockKeyboard(), 5000);
+      }
       const { test: paper, session } = await startExam(id);
       setTest({ ...paper, questions: normalizeQuestions(paper) });
       applySession(session);
-      await fullscreenReady;
       setTestStarted(true);
     } catch (err) {
-      await fullscreenReady;
       leaveFullscreen();
       setStartError(err.message);
     } finally {
@@ -307,50 +313,6 @@ export default function TakeTestPage({ params }) {
     return () => window.removeEventListener("online", saveNow);
   }, [testStarted, isSubmitting, triggerDbSync]);
 
-  // Request Webcam Feed once test starts
-  useEffect(() => {
-    if (!testStarted) return;
-    let streamRef = null;
-
-    async function setupCamera() {
-      try {
-        if (typeof navigator !== "undefined" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 320 }, height: { ideal: 240 } },
-            audio: false,
-          });
-          streamRef = stream;
-          setCameraStream(stream);
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-            videoRef.current.play().catch(() => {});
-          }
-        } else {
-          setCameraError(true);
-        }
-      } catch {
-        setCameraError(true);
-      }
-    }
-    setupCamera().then(async () => {
-      if (isProctored) await lockKeyboard();
-      setPromptsSettled(true);
-    });
-
-    return () => {
-      if (streamRef) {
-        streamRef.getTracks().forEach((track) => track.stop());
-      }
-    };
-  }, [testStarted]);
-
-  useEffect(() => {
-    if (cameraStream && videoRef.current) {
-      videoRef.current.srcObject = cameraStream;
-      videoRef.current.play().catch(() => {});
-    }
-  }, [cameraStream, testStarted]);
-
   // Countdown Timer. Measured against the clock, because browsers slow timers in background tabs.
   useEffect(() => {
     if (!testStarted) return;
@@ -369,33 +331,38 @@ export default function TakeTestPage({ params }) {
     if (timeIsUp) handleSubmitTest(true);
   }, [timeIsUp]);
 
-  // Anti-cheating guard. Armed once permission prompts are answered, because prompts take focus away.
+  // Anti-cheating guard
   const isProctored = test.proctored !== false;
   const maxWarnings = warningLimit(test);
   // First part of the account id: short enough to read, and found inside the full id teachers see
   const rollCode = user?.rollNo || (user?.id || "").replace(/^usr_/, "").split("-")[0];
   const guardActive = testStarted && isProctored && !isSubmitting && !submitError && timeLeft > 0;
-  useEffect(() => {
-    if (!testStarted || !promptsSettled) return;
-    const timer = setTimeout(() => setGuardArmed(true), 1500);
-    return () => clearTimeout(timer);
-  }, [testStarted, promptsSettled]);
-  useEffect(() => {
-    if (!testStarted) return;
-    const timer = setTimeout(() => setGuardArmed(true), 30000); // an ignored prompt does not switch the guard off
-    return () => clearTimeout(timer);
-  }, [testStarted]);
   useEffect(() => () => {
     clearTimeout(terminationTimerRef.current);
     clearTimeout(blockedTimerRef.current);
     leaveFullscreen();
   }, []);
 
-  const handleViolation = (type) => {
+  // Permission prompts are answered on the instructions page, because they can take focus from the exam
+  const cameraWanted = Boolean(user) && lobbyPage === 2 && !testStarted && loadStatus === "ready" && !test.removedForWarnings;
+  useEffect(() => {
+    if (!cameraWanted || cameraStatus !== "idle") return;
+    startCamera();
+    if (isProctored) lockKeyboard();
+  }, [cameraWanted]);
+
+  const cameraLost = guardActive && cameraStatus !== "on";
+  useEffect(() => {
+    if (cameraLost) handleViolation("camera_off");
+  }, [cameraLost]);
+
+  /** `times` is more than 1 when a long absence is counted only on the way back. */
+  const handleViolation = (type, times = 1) => {
     // Nothing to report once the exam is being submitted, has run out, or is waiting for a retry
     if (submittingRef.current || submitError || timeLeft <= 0 || terminationTimerRef.current) return;
-    const newCount = warningCount + 1;
-    const newLog = [...violationLog, { type, at: new Date().toISOString() }];
+    const added = Math.max(1, Math.min(times, maxWarnings - warningCount));
+    const newCount = warningCount + added;
+    const newLog = [...violationLog, ...Array.from({ length: added }, () => ({ type, at: new Date().toISOString() }))];
     setWarningCount(newCount);
     setViolationLog(newLog);
     if (user) flagViolation(user.id);
@@ -425,9 +392,8 @@ export default function TakeTestPage({ params }) {
     blockedTimerRef.current = setTimeout(() => setBlockedNotice(false), 2500);
   };
 
-  const { covered, outsideFullscreen, requestFullscreen } = useExamGuard({
+  const coverReason = useExamGuard({
     active: guardActive,
-    armed: guardArmed,
     onViolation: handleViolation,
     onBlocked: handleBlocked,
   });
@@ -642,6 +608,20 @@ export default function TakeTestPage({ params }) {
                 <GeneralInstructions duration={test.duration || 120} />
               ) : (
                 <div className="space-y-4 text-sm leading-relaxed">
+                  {user && !test.removedForWarnings && (
+                    <section aria-label="Camera check" className="flex max-w-2xl flex-wrap items-center gap-4 border border-[#c3c3c3] p-3">
+                      <div className="relative h-24 w-32 shrink-0 bg-[#363636]">
+                        <CameraPicture stream={cameraStream} />
+                      </div>
+                      <div className="min-w-48 flex-1">
+                        <h3 className="font-bold">Camera check</h3>
+                        <p role="status" className={cameraStatus === "on" ? "text-[#2a7010]" : cameraStatus === "starting" ? "" : "text-[#8f1414]"}>{CAMERA_MESSAGES[cameraStatus]}</p>
+                        {!["on", "starting"].includes(cameraStatus) && (
+                          <button type="button" onClick={startCamera} className="cbt-btn mt-2">Try the camera again</button>
+                        )}
+                      </div>
+                    </section>
+                  )}
                   <h3 className="font-bold underline">Test Details:</h3>
                   <table className="w-full max-w-2xl border-collapse text-left">
                     <thead>
@@ -663,13 +643,16 @@ export default function TakeTestPage({ params }) {
                   </table>
                   <ol className="list-decimal space-y-3 pl-5">
                     <li>The test has <strong>{totalQuestions} questions</strong> for <strong>{test.totalMarks} marks</strong>. Time: <strong>{test.duration || 120} minutes</strong>.</li>
-                    <li>The marks for a correct answer and the negative marks are shown above each question.</li>
+                    {test.marking?.length === 1 ? (
+                      <li>Marking: <strong>{markingLabel(test)}</strong> for each correct / wrong answer. It is also shown above each question.</li>
+                    ) : (
+                      <li>The marks for a correct answer and the negative marks are shown above each question.</li>
+                    )}
                     {test.startTime && <li>The test opens at {examTime(test.startTime)}.</li>}
                     {test.endTime && <li>The test closes at {examTime(test.endTime)}.</li>}
                     {test.maxAttempts > 0 && test.maxAttempts < 999 && (
                       <li>Attempts used: {test.attemptsUsed || 0} of {test.maxAttempts}.</li>
                     )}
-                    <li>The browser asks for your camera. Allow it, so that your live picture shows in the photo box.</li>
                     {isProctored ? (
                       <>
                         <li>
@@ -677,6 +660,8 @@ export default function TakeTestPage({ params }) {
                             ? "The test opens in full screen. Leaving full screen, minimizing, reloading or switching tabs or apps gives a warning."
                             : "This device has no full screen mode. Minimizing, reloading or switching tabs gives a warning."}
                         </li>
+                        <li>While you stay away, one more warning is added every 20 seconds.</li>
+                        <li>Your camera must stay on and uncovered. Only one screen may be connected.</li>
                         <li>Screenshot keys, printing, saving the page and developer tools also give a warning. Copy, paste and right-click are off.</li>
                         <li><strong>The test is submitted by itself at warning {maxWarnings}.</strong></li>
                       </>
@@ -689,8 +674,10 @@ export default function TakeTestPage({ params }) {
             </div>
 
             <div className="shrink-0 border-t border-[#c3c3c3] px-4 py-3 sm:px-6">
-              {startError && (
-                <p role="alert" className="mb-3 border border-[#d9a0a0] bg-[#fdf0f0] px-3 py-2 text-sm text-[#8f1414]">{startError}</p>
+              {(startError || test.removedForWarnings) && (
+                <p role="alert" className="mb-3 border border-[#d9a0a0] bg-[#fdf0f0] px-3 py-2 text-sm text-[#8f1414]">
+                  {startError || "Your last attempt was submitted because you reached the warning limit. You cannot take this test again. If this was a mistake, contact the academy."}
+                </p>
               )}
               {lobbyPage === 1 ? (
                 <div className="flex justify-end">
@@ -698,7 +685,7 @@ export default function TakeTestPage({ params }) {
                 </div>
               ) : (
                 <>
-                  {user && (
+                  {user && !test.removedForWarnings && (
                     <label className="mb-3 flex cursor-pointer items-start gap-2 text-sm">
                       <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>I have read and understood the instructions. I agree to follow the rules of this examination.</span>
@@ -706,7 +693,7 @@ export default function TakeTestPage({ params }) {
                   )}
                   <div className="flex items-center justify-between gap-3">
                     <button type="button" onClick={() => setLobbyPage(1)} className="cbt-btn">&lt; Previous</button>
-                    <button type="button" onClick={handleStart} disabled={starting || (Boolean(user) && !agreed)} className="cbt-btn cbt-btn-primary">
+                    <button type="button" onClick={handleStart} disabled={starting || (Boolean(user) && (!agreed || test.removedForWarnings || (isProctored && cameraStatus !== "on")))} className="cbt-btn cbt-btn-primary">
                       {!user ? "Sign in to take this test" : starting ? "Please wait..." : sessionRestored ? "Continue the test" : "I am ready to begin"}
                     </button>
                   </div>
@@ -907,12 +894,12 @@ export default function TakeTestPage({ params }) {
           <div className="flex shrink-0 items-center gap-3 p-2.5">
             <div className="relative flex h-20 w-24 shrink-0 items-center justify-center overflow-hidden border border-[#c3c3c3] bg-[#f4f8fa]">
               <CandidatePhoto user={user} />
-              <video ref={videoRef} autoPlay playsInline muted className={`absolute inset-0 h-full w-full -scale-x-100 object-cover ${cameraStream ? "" : "hidden"}`} />
+              <CameraPicture stream={cameraStream} />
             </div>
             <div className="min-w-0 text-xs leading-snug">
               <p className="text-sm font-bold break-words">{user?.name || "Student"}</p>
               <p className="break-words">Roll No: {rollCode}</p>
-              <p className={`mt-1 ${cameraError ? "text-[#b01818]" : "text-[#2a7010]"}`}>{cameraStream ? "Camera on" : cameraError ? "Camera off" : "Starting camera..."}</p>
+              <p className={`mt-1 ${cameraStatus === "on" ? "text-[#2a7010]" : "text-[#b01818]"}`}>{cameraStatus === "on" ? "Camera on" : "Camera off"}</p>
               {warningCount > 0 && <p className="font-bold text-[#b01818]">Warnings: {warningCount} / {maxWarnings}</p>}
             </div>
           </div>
@@ -1001,7 +988,7 @@ export default function TakeTestPage({ params }) {
           <GeneralInstructions duration={test.duration || 120} />
           <p className="mt-4 text-sm leading-relaxed">
             <strong>Exam rules: </strong>
-            {isProctored ? `Stay in full screen. Leaving it, reloading, switching tabs or apps, screenshot keys, printing and developer tools each give a warning. Warning ${maxWarnings} submits the exam.` : "Full screen is not required for this test."}
+            {isProctored ? `Stay in full screen. Keep the camera on and uncovered. Leaving full screen, reloading, switching tabs or apps, screenshot keys, printing and developer tools each give a warning. Warning ${maxWarnings} submits the exam.` : "Full screen is not required for this test."}
           </p>
         </ExamWindow>
       )}
@@ -1055,15 +1042,25 @@ export default function TakeTestPage({ params }) {
       )}
 
       {/* Hides the questions while the student is outside the exam window. Stays before the two alerts below, so they show on top. */}
-      {covered && (
+      {(coverReason || cameraLost) && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#363636] p-6 text-center text-white">
           <ShieldAlert size={36} className="text-[#f7e64c]" aria-hidden="true" />
           <p className="text-lg font-bold">Questions are hidden</p>
           <p className="max-w-sm text-sm">
-            {outsideFullscreen ? "Go back to full screen to continue. Your time is still running." : "Click here to come back to the exam. Your time is still running."}
+            {coverReason === "left_fullscreen"
+              ? "Go back to full screen to continue."
+              : coverReason === "second_screen"
+                ? "Disconnect the second screen to continue."
+                : coverReason
+                  ? "Click here to come back to the exam."
+                  : CAMERA_MESSAGES[cameraStatus]}{" "}
+            Your time is still running.
           </p>
-          {outsideFullscreen && (
-            <button type="button" onClick={requestFullscreen} className="cbt-btn cbt-btn-primary">Return to full screen</button>
+          {coverReason === "left_fullscreen" && (
+            <button type="button" onClick={enterFullscreen} className="cbt-btn cbt-btn-primary">Return to full screen</button>
+          )}
+          {!coverReason && !["starting", "covered"].includes(cameraStatus) && (
+            <button type="button" onClick={startCamera} className="cbt-btn cbt-btn-primary">Turn the camera on</button>
           )}
         </div>
       )}
@@ -1084,7 +1081,7 @@ export default function TakeTestPage({ params }) {
               type="button"
               onClick={() => {
                 setShowWarningModal(false);
-                if (outsideFullscreen) requestFullscreen();
+                if (coverReason === "left_fullscreen") enterFullscreen();
               }}
               className="cbt-btn cbt-btn-primary mt-4"
             >

@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { fileURLToPath } from 'url';
 import * as seed from './seedData.js';
+import { cleanSavedTitles } from './testTitle.js';
 import connectMongoDB from '../config/db.js';
 import { configuredPassword, initialPassword, RETIRED_PASSWORDS } from '../config/defaultPasswords.js';
 import {
@@ -154,6 +155,7 @@ class DatabaseStore {
 
       if (coupons.length) this.data.coupons = coupons.map(stripMeta);
 
+      cleanSavedTitles(this.data);
       this.save();
       this.replaceRetiredPasswords();
       console.log(`✅ State synchronized with MongoDB Atlas! (${users.length} Users, ${courses.length} Courses, ${mockTests.length} Tests, ${questionBankDocs.length} QB Items)`);
@@ -228,6 +230,7 @@ class DatabaseStore {
       if (modified) this.save();
     }
     this.replaceRetiredPasswords();
+    cleanSavedTitles(this.data);
 
     // Connect and sync with MongoDB Atlas
     this.ready = this.syncFromMongoDB();
@@ -752,6 +755,7 @@ class DatabaseStore {
     const batchTitle = meta.bankTitle || `${meta.stream || 'GPA'} Question Bank (${new Date().toLocaleDateString('en-IN')})`;
     const nowIso = new Date().toISOString();
     const added = [];
+    const sameQuestion = (q) => JSON.stringify([q.text, q.optionA, q.optionB, q.optionC, q.optionD].map((v) => String(v ?? '').trim().toLowerCase()));
     items.forEach((raw, idx) => {
       const text = String(raw.text || raw.question || raw.questionText || '').trim();
       if (!text) return;
@@ -786,9 +790,13 @@ class DatabaseStore {
         createdAt: raw.createdAt || nowIso,
         updatedAt: nowIso,
       };
-      // Deduplicate only within the same bankId
-      const existsIdx = this.data.questionBank.findIndex(
-        (q) => q.bankId === entry.bankId && q.text.trim().toLowerCase() === entry.text.toLowerCase() && q.section === entry.section
+      // A correction names the item it corrects. Otherwise deduplicate only within the same bankId, and
+      // compare the options too: "Find the odd one out" is many different questions.
+      const named = raw.id ? this.data.questionBank.findIndex((q) => q.id === raw.id) : -1;
+      const isOwn = named !== -1 && this.data.questionBank[named].createdBy === meta.createdBy;
+      if (named !== -1 && !isOwn) entry.id = `qb_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+      const existsIdx = isOwn ? named : this.data.questionBank.findIndex(
+        (q) => q.bankId === entry.bankId && q.section === entry.section && sameQuestion(q) === sameQuestion(entry)
       );
       if (existsIdx !== -1) {
         this.data.questionBank[existsIdx] = { ...this.data.questionBank[existsIdx], ...entry, id: this.data.questionBank[existsIdx].id };

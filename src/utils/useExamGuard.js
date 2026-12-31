@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // What a browser can do to protect an exam. It cannot see screenshots taken by the operating
 // system or by a phone, or a second device, so everything here is a deterrent and a record.
 
 const FOCUS_CHECK_MS = 300; // ignores focus flickers
+const TOUCH_FOCUS_CHECK_MS = 2000; // a phone's notification shade can take focus for a moment
+const CHECK_MS = 1000; // some changes, such as a second screen, send no event in every browser
+const STAYED_AWAY_MS = 20 * 1000; // each further warning during one long absence
 const REPEAT_MS = 1000; // one key press can arrive as both keydown and keyup
 const MODIFIER_KEYS = ["Control", "Shift", "Alt", "AltGraph", "Meta", "CapsLock"];
 const ZOOM_KEYS = ["+", "-", "=", "0"];
@@ -40,6 +43,9 @@ export async function lockKeyboard() {
   }
 }
 
+/** Chrome and Edge only. A screen that mirrors this one does not count. */
+export const hasSecondScreen = () => window.screen.isExtended === true;
+
 export function leaveFullscreen() {
   navigator.keyboard?.unlock?.();
   if (!fullscreenElement()) return;
@@ -71,68 +77,73 @@ export function classifyKey(e, isTyping) {
 }
 
 /**
- * Watches the page while `active`. Nothing is reported until `armed`, so permission prompts at
- * the start are not counted. One absence is one violation, however many events it causes.
+ * Watches the page while `active`. One absence is one violation, however many events it causes,
+ * plus one for every 20 seconds that the student stays away. Permission prompts belong before
+ * the exam, because they can take focus away. `coverReason` says why the questions must be hidden.
  */
-export function useExamGuard({ active, armed, onViolation, onBlocked }) {
-  const [covered, setCovered] = useState(false); // hide the questions
-  const [outsideFullscreen, setOutsideFullscreen] = useState(false);
-  const fullscreenRequired = useRef(false);
-  const reported = useRef(false);
+export function useExamGuard({ active, onViolation, onBlocked }) {
+  const [coverReason, setCoverReason] = useState(null); // a violation type
   const handlers = useRef({});
   handlers.current = { onViolation, onBlocked };
-  const armedRef = useRef(armed);
-  armedRef.current = armed;
-  const checkRef = useRef(() => {});
-
-  const requestFullscreen = useCallback(async () => {
-    // If the browser refuses, carry on without it rather than lock the student out
-    fullscreenRequired.current = await enterFullscreen();
-    checkRef.current();
-    return fullscreenRequired.current;
-  }, []);
 
   useEffect(() => {
     if (!active) return;
-    // On phones the keyboard and the notification shade also take focus away
-    const tracksFocus = window.matchMedia("(pointer: fine)").matches;
+    const hasMouse = window.matchMedia("(pointer: fine)").matches;
+    let hadFocus = hasMouse; // on touch devices only a focus that was there can be lost
+    let reported = false;
+    let awaySince = null;
+    let longAbsences = 0;
     let focusTimer = null;
     let lastKey = { type: null, at: 0 };
 
     const absence = () => {
       if (document.hidden) return "tab_switch";
-      if (fullscreenRequired.current && !fullscreenElement()) return "left_fullscreen";
-      if (tracksFocus && !document.hasFocus()) return "window_switch";
+      if (canUseFullscreen() && !fullscreenElement()) return "left_fullscreen";
+      if (hadFocus && !document.hasFocus()) return "window_switch";
+      if (hasSecondScreen()) return "second_screen";
       return null;
     };
     const report = () => {
       focusTimer = null;
       const type = absence();
-      if (!type || reported.current || !armedRef.current) return;
-      reported.current = true;
+      if (!type || reported) return;
+      reported = true;
       handlers.current.onViolation(type);
     };
+    // Also run on the way back, because a phone stops the page's timers while it is hidden
+    const countLongAbsence = () => {
+      const due = Math.floor((Date.now() - awaySince) / STAYED_AWAY_MS) - longAbsences;
+      if (due <= 0) return;
+      longAbsences += due;
+      handlers.current.onViolation("stayed_away", due);
+    };
     const check = () => {
+      if (document.hasFocus()) hadFocus = true;
       const type = absence();
-      setCovered(Boolean(type));
-      setOutsideFullscreen(fullscreenRequired.current && !fullscreenElement());
+      setCoverReason(type);
+      const isAway = document.hidden || (hadFocus && !document.hasFocus());
+      if (isAway) awaySince ??= Date.now();
+      if (awaySince) countLongAbsence();
+      if (!isAway) {
+        awaySince = null;
+        longAbsences = 0;
+      }
       if (!type) {
         clearTimeout(focusTimer);
         focusTimer = null;
-        reported.current = false;
+        reported = false;
       } else if (type === "tab_switch") {
         report(); // timers are slowed once the tab is hidden
       } else if (!focusTimer) {
-        focusTimer = setTimeout(report, FOCUS_CHECK_MS);
+        focusTimer = setTimeout(report, hasMouse ? FOCUS_CHECK_MS : TOUCH_FOCUS_CHECK_MS);
       }
     };
-    checkRef.current = check;
 
     const reportKey = (type) => {
       const now = Date.now();
       const repeated = lastKey.type === type && now - lastKey.at < REPEAT_MS;
       lastKey = { type, at: now };
-      if (!repeated && armedRef.current) handlers.current.onViolation(type);
+      if (!repeated) handlers.current.onViolation(type);
     };
     const onKey = (e) => {
       const isTyping = Boolean(e.target?.closest?.("input, textarea"));
@@ -165,14 +176,13 @@ export function useExamGuard({ active, armed, onViolation, onBlocked }) {
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onKey, true);
     blockedEvents.forEach((name) => document.addEventListener(name, onBlockedEvent));
+    const timer = setInterval(check, CHECK_MS);
     check();
 
     return () => {
+      clearInterval(timer);
       clearTimeout(focusTimer);
-      checkRef.current = () => {};
-      reported.current = false;
-      setCovered(false);
-      setOutsideFullscreen(false);
+      setCoverReason(null);
       document.removeEventListener("visibilitychange", check);
       document.removeEventListener("fullscreenchange", check);
       document.removeEventListener("webkitfullscreenchange", check);
@@ -185,10 +195,5 @@ export function useExamGuard({ active, armed, onViolation, onBlocked }) {
     };
   }, [active]);
 
-  // An absence that began before arming still counts if the student is away now
-  useEffect(() => {
-    if (armed) checkRef.current();
-  }, [armed]);
-
-  return { covered, outsideFullscreen, requestFullscreen };
+  return coverReason;
 }

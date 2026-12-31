@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { User, X } from "lucide-react";
 
 export const EXAM_STATUSES = [
@@ -44,6 +44,15 @@ export function CandidatePhoto({ user }) {
   const src = user?.profileImage || user?.avatar;
   if (!src || src === failedSrc) return <User size={56} strokeWidth={1.25} className="text-[#5a7184]" aria-hidden="true" />;
   return <img src={src} alt="" onError={() => setFailedSrc(src)} className="h-full w-full object-cover" />;
+}
+
+/** The student's own live picture, over whatever is behind it. */
+export function CameraPicture({ stream }) {
+  const videoRef = useRef(null);
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.srcObject = stream;
+  }, [stream]);
+  return <video ref={videoRef} autoPlay playsInline muted aria-label="Your camera" className={`absolute inset-0 h-full w-full -scale-x-100 object-cover ${stream ? "" : "hidden"}`} />;
 }
 
 /** Shown before the exam and again from the Instructions button during it. */

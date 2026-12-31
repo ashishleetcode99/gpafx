@@ -16,7 +16,7 @@ const { default: mockTestRoutes } = await import('../src/routes/mockTest.routes.
 const { db } = await import('../src/data/dbStore.js');
 const { deadlineFor, parseExamTime } = await import('../src/data/examRules.js');
 const { signToken } = await import('../src/middleware/auth.middleware.js');
-const { closeExpiredAttempts } = await import('../src/data/examGrading.js');
+const { closeExpiredAttempts, scoreAnswers } = await import('../src/data/examGrading.js');
 const { ExamSession, TestAttempt } = await import('../src/models/index.js');
 
 const MINUTE = 60 * 1000;
@@ -191,6 +191,25 @@ test('after the last warning answers are locked and the attempt is marked as end
   assert.equal(free.data.terminated, false);
 });
 
+test('a student removed for warnings cannot start again until an admin deletes that attempt', async () => {
+  usePaper({ maxAttempts: 999 });
+  await start('meera');
+  await submit('meera', { 0: 1 });
+  assert.equal((await start('meera')).status, 200, 'an ordinary submit leaves the other attempts');
+
+  await sync('meera', { violationsCount: 3 });
+  assert.equal((await submit('meera', {})).data.terminated, true);
+  const again = await start('meera');
+  assert.equal(again.status, 403);
+  assert.match(again.message, /warning limit/);
+  assert.equal(db.data.examSessions.length, 0, 'no new clock was started');
+  assert.equal((await call('GET', '/t1?mode=take', 'meera')).data.removedForWarnings, true);
+  assert.equal((await start('ravi')).status, 200, 'other students are not affected');
+
+  db.deleteAttemptById(db.data.testAttempts.find((a) => a.terminated).id);
+  assert.equal((await start('meera')).status, 200);
+});
+
 test('students are told the same marks that the grading uses', async () => {
   usePaper({ totalMarks: 40 });
   const { questions } = (await start('asha')).data.test;
@@ -203,6 +222,24 @@ test('students are told the same marks that the grading uses', async () => {
   usePaper({ questions: [{ question: 'Q', options: ['a', 'b'], correctAnswer: 1, marks: 2, negativeMarks: 0 }] });
   const own = (await start('ravi')).data.test.questions[0];
   assert.deepEqual([own.marks, own.negativeMarks], [2, 0]);
+});
+
+test('the list, the instructions and the exam show one marking, the one the grading uses', async () => {
+  const markings = async () => [
+    (await call('GET', '')).data[0].marking,
+    (await call('GET', '/t1?mode=take', 'asha')).data.marking,
+    (await start('asha')).data.test.marking,
+  ];
+  const own = { options: ['a', 'b'], correctAnswer: 1, marks: 2.5, negativeMarks: 0.83 };
+  usePaper({ totalMarks: 5, questions: [{ question: 'Q1', ...own }, { question: 'Q2', ...own }] });
+  for (const marking of await markings()) assert.deepEqual(marking, [{ marks: 2.5, negativeMarks: 0.83 }]);
+  // Scored directly: this file already uses up the submissions one student may send
+  assert.equal(scoreAnswers(db.data.mockTests[0], { 0: 1, 1: 0 }).score, 1.67);
+
+  usePaper({ questions: [{ question: 'Q1', ...own }, { question: 'Q2', ...own, marks: 1, negativeMarks: 0 }] });
+  const listed = (await call('GET', '')).data[0];
+  assert.deepEqual(listed.marking, [{ marks: 2.5, negativeMarks: 0.83 }, { marks: 1, negativeMarks: 0 }]);
+  assert.deepEqual(listed.questions, [], 'the paper itself stays on the server');
 });
 
 test('an attempt left open is submitted with its saved answers once time is over', async () => {

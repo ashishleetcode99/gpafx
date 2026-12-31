@@ -35,6 +35,12 @@ export default function CourseForm({ course = {}, submitLabel, onSubmit, onCance
   // Older courses use category names that are not in the list
   const categories = [...new Set([...Object.values(ExamCategory), form.category])];
 
+  // The browser's own hint disappears quickly and can sit under the top bar on phones, so the button also lists every field to fix
+  const listProblems = (e) => {
+    const names = [...e.currentTarget.form.querySelectorAll("input:invalid, select:invalid, textarea:invalid")].map((el) => el.labels[0]?.textContent);
+    setError(names.length ? `Not saved yet. Fill in or correct: ${names.join(", ")}.` : "");
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -95,7 +101,7 @@ export default function CourseForm({ course = {}, submitLabel, onSubmit, onCance
       </div>
       {error && <p role="alert" className={ERROR_TEXT}>{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={saving} className={PRIMARY_BUTTON}>{saving ? "Saving..." : submitLabel}</button>
+        <button type="submit" disabled={saving} onClick={listProblems} className={PRIMARY_BUTTON}>{saving ? "Saving..." : submitLabel}</button>
         {onCancel && <button type="button" disabled={saving} onClick={onCancel} className={SECONDARY_BUTTON}>Cancel</button>}
       </div>
     </form>

@@ -3,9 +3,11 @@ import BrandName, { BrandText } from "@/components/BrandName";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
-import { getFeaturedVideos } from "@/utils/content-store";
+import { useAuth } from "@/context/AuthContext";
+import { getFeaturedVideos, markResourcesOpened } from "@/utils/content-store";
 import { BookOpen, X, Play, ArrowRight, Layers, CheckCircle2, FileText } from "lucide-react";
 export default function FreeNotes() {
+    const { user } = useAuth();
     const [activeLectureIndex, setActiveLectureIndex] = useState(0);
     const [playingVideo, setPlayingVideo] = useState(null);
     const [videos, setVideos] = useState(() => getFeaturedVideos());
@@ -20,6 +22,7 @@ export default function FreeNotes() {
             window.open(note.channelUrl, "_blank", "noopener,noreferrer");
             return;
         }
+        if (user) markResourcesOpened(user.id);
         setActiveLectureIndex(0);
         setPlayingVideo({
             title: note.title,

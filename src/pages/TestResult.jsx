@@ -187,7 +187,7 @@ export default function ResultPage({ params }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {!(test.maxAttempts > 0 && test.attemptsUsed >= test.maxAttempts) && (
+            {!test.removedForWarnings && !(test.maxAttempts > 0 && test.attemptsUsed >= test.maxAttempts) && (
               <Link
                 href={`/mock-tests/${test.id}/take`}
                 className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition border border-white/20 flex items-center gap-1.5"

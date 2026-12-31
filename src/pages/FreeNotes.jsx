@@ -5,6 +5,8 @@ import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { freeNotes, GPA_YOUTUBE_CHANNEL } from "@/data/mock-data";
+import { useAuth } from "@/context/AuthContext";
+import { markResourcesOpened } from "@/utils/content-store";
 import {
   Play,
   Download,
@@ -23,6 +25,7 @@ import {
 } from "lucide-react";
 
 export default function FreeNotesPage({ defaultSubject }) {
+  const { user } = useAuth();
   const [activeVideo, setActiveVideo] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState(defaultSubject || "All");
@@ -44,6 +47,11 @@ export default function FreeNotesPage({ defaultSubject }) {
   };
 
   const activeSubtopics = subtopicsByCategory[selectedSubject] || [];
+
+  // Counts towards the student's Talent Index
+  const handleMaterialOpened = () => {
+    if (user) markResourcesOpened(user.id);
+  };
 
   const handleSelectSubject = (subjectId) => {
     setSelectedSubject(subjectId);
@@ -230,15 +238,16 @@ export default function FreeNotesPage({ defaultSubject }) {
                 <div className="pt-6 border-t border-slate-100 dark:border-slate-800 mt-6 flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      handleMaterialOpened();
                       setActiveVideo({
                         title: note.title,
                         url:
                           note.youtubeUrl ||
                           note.url ||
                           "https://www.youtube.com/embed/P6ift-kfenw",
-                      })
-                    }
+                      });
+                    }}
                     className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition shadow-md shadow-slate-900/15"
                   >
                     <Play size={14} className="fill-white" />
@@ -248,6 +257,7 @@ export default function FreeNotesPage({ defaultSubject }) {
                     <a
                       href={note.downloadLink}
                       download
+                      onClick={handleMaterialOpened}
                       className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
                       title="Download PDF Notes"
                     >

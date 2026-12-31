@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { getAttemptHistory, getProfileExtra, touchStreak, hasOpenedResources, markResourcesOpened, } from "@/utils/content-store";
-import { computeTalentIndex } from "@/utils/talentIndex";
+import { computeTalentIndex, hasScore } from "@/utils/talentIndex";
 import { fetchCourses, fetchAllEnrollments, fetchMockTests, fetchNotes, fetchNotifications, fetchStudentTestHistoryApi } from "@/api/apiClient";
 import { freeNotes } from "@/data/mock-data";
 import { isFullCourse, rupees } from "@/utils/courses";
@@ -32,6 +32,11 @@ const SUBJECT_COLORS = {
 };
 function subjectBadge(sub) {
     return SUBJECT_COLORS[sub] ?? "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300";
+}
+function PendingRelease() {
+    return (<span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
+      <Lock size={11} /> Pending Release
+    </span>);
 }
 export default function StudentDashboard() {
     const { user } = useAuth();
@@ -108,9 +113,11 @@ export default function StudentDashboard() {
     }, {}));
     const completedIds = new Set(history.map((h) => h.testId));
     const pendingTests = tests.filter((t) => !completedIds.has(t.id));
-    const avgScore = history.length
-        ? Math.round(history.reduce((s, h) => s + h.accuracy, 0) / history.length)
-        : 0;
+    // Attempts whose result is out. The others count as completed but have no marks to show.
+    const scored = history.filter(hasScore);
+    const avgScore = scored.length
+        ? Math.round(scored.reduce((s, h) => s + h.accuracy, 0) / scored.length)
+        : null;
     const profileInitials = getInitials(user?.name, "ST");
     const talentIndex = computeTalentIndex({
         history,
@@ -122,11 +129,11 @@ export default function StudentDashboard() {
     function classAverageFor(testId) {
         const test = tests.find((t) => t.id === testId);
         const parsed = test ? parseFloat(test.avgScore) : NaN;
-        if (Number.isNaN(parsed) || !test)
+        if (Number.isNaN(parsed) || !(test?.totalMarks > 0))
             return null;
         return { value: parsed, totalMarks: test.totalMarks };
     }
-    const rankRows = history
+    const rankRows = scored
         .map((h) => {
         const classAvg = classAverageFor(h.testId);
         if (!classAvg)
@@ -137,9 +144,9 @@ export default function StudentDashboard() {
         .filter(Boolean);
     const avgDelta = rankRows.length ? Math.round(rankRows.reduce((s, r) => s + r.delta, 0) / rankRows.length) : null;
     // Average accuracy per subject, from the tests this student has actually taken
-    const subjectRows = Object.entries(history.reduce((acc, h) => {
+    const subjectRows = Object.entries(scored.reduce((acc, h) => {
         const subject = h.subject || tests.find((t) => t.id === h.testId)?.subject || h.testTitle || "Other";
-        (acc[subject] ??= []).push(Number(h.accuracy) || 0);
+        (acc[subject] ??= []).push(h.accuracy);
         return acc;
     }, {})).map(([subject, scores]) => ({ subject, score: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) }));
     const classStanding = avgDelta === null
@@ -156,10 +163,12 @@ export default function StudentDashboard() {
         if (router) {
             router.push(nextTab === "overview" ? "/dashboard/student" : `/dashboard/student?tab=${nextTab}`);
         }
-        if (nextTab === "resources" && user && !resourcesOpened) {
-            markResourcesOpened(user.id);
-            setResourcesOpened(true);
-        }
+    }
+    // Looking at the Resources tab earns nothing; opening a material does
+    function handleMaterialOpened() {
+        if (!user || resourcesOpened) return;
+        markResourcesOpened(user.id);
+        setResourcesOpened(true);
     }
     return (<div className="max-w-6xl mx-auto pb-14 space-y-0">
       {/* ── Tab Navigation ── */}
@@ -303,7 +312,7 @@ export default function StudentDashboard() {
                 { label: "Enrolled Courses", value: loading ? "—" : enrolledCourses.length, sub: loading ? "Loading" : enrolledCourses.length ? "Active learning" : "None yet", icon: <BookOpen size={16} className="text-blue-500"/> },
                 { label: "Tests Assigned", value: tests.length, sub: `${pendingTests.length} pending`, icon: <Award size={16} className="text-red-500"/> },
                 { label: "Tests Completed", value: loading ? "—" : history.length, sub: loading ? "Loading" : history.length > 0 ? "Keep it up!" : "Attempt one now", icon: <CheckCircle2 size={16} className="text-emerald-500"/> },
-                { label: "Avg Accuracy", value: `${avgScore}%`, sub: avgScore >= 75 ? "Excellent!" : avgScore >= 50 ? "Good effort" : "Needs focus", icon: <TrendingUp size={16} className="text-amber-500"/> },
+                { label: "Avg Accuracy", value: avgScore === null ? "—" : `${avgScore}%`, sub: avgScore === null ? (history.length ? "Results pending" : "No results yet") : avgScore >= 75 ? "Excellent!" : avgScore >= 50 ? "Good effort" : "Needs focus", icon: <TrendingUp size={16} className="text-amber-500"/> },
             ].map((s, i) => (<div key={i} className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm`}>
                 <div className="flex items-start justify-between gap-2 mb-2"><span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{s.label}</span><span className="shrink-0">{s.icon}</span></div>
                 <div className="text-2xl font-black text-slate-900 dark:text-white">{s.value}</div>
@@ -406,10 +415,8 @@ export default function StudentDashboard() {
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{new Date(h.submittedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      {(h.resultsReleased === false || h.pendingRelease === true) ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
-                          <Lock size={11} /> Pending Release
-                        </span>
+                      {!hasScore(h) ? (
+                        <PendingRelease />
                       ) : (
                         <>
                           <div className="text-lg font-black text-slate-900 dark:text-white">{h.score}<span className="text-xs text-slate-500 dark:text-slate-400">/{h.totalMarks}</span></div>
@@ -560,8 +567,8 @@ export default function StudentDashboard() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
                 { label: "Tests Attempted", value: loading ? "—" : history.length, icon: <Award size={16} className="text-red-500"/> },
-                { label: "Average Score", value: history.length ? `${avgScore}%` : "—", icon: <TrendingUp size={16} className="text-emerald-500"/> },
-                { label: "Best Score", value: history.length ? `${Math.max(...history.map(h => h.accuracy))}%` : "—", icon: <Star size={16} className="text-amber-500"/> },
+                { label: "Average Score", value: avgScore === null ? "—" : `${avgScore}%`, icon: <TrendingUp size={16} className="text-emerald-500"/> },
+                { label: "Best Score", value: scored.length ? `${Math.max(...scored.map(h => h.accuracy))}%` : "—", icon: <Star size={16} className="text-amber-500"/> },
                 { label: "Class Standing", value: classStanding.label, icon: <Trophy size={16} className="text-amber-500"/> },
             ].map((s, i) => (<div key={i} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 text-center shadow-sm">
                 <div className="flex justify-center mb-2">{s.icon}</div>
@@ -597,7 +604,7 @@ export default function StudentDashboard() {
           {/* Subject breakdown */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-sm">
             <h3 className="text-sm font-black text-slate-900 dark:text-white mb-4">Subject-wise Strength</h3>
-            {!loading && subjectRows.length === 0 && (<p className="text-xs text-slate-500 dark:text-slate-400">Your subject scores appear here after your first test.</p>)}
+            {!loading && subjectRows.length === 0 && (<p className="text-xs text-slate-500 dark:text-slate-400">{history.length ? "Your subject scores appear here once your results are released." : "Your subject scores appear here after your first test."}</p>)}
             {subjectRows.map((s) => (<div key={s.subject} className="mb-3 last:mb-0">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{s.subject}</span>
@@ -625,11 +632,11 @@ export default function StudentDashboard() {
                     {history.map((h) => (<tr key={h.testId} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
                         <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200 max-w-[200px] truncate">{h.testTitle}</td>
                         <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{new Date(h.submittedAt).toLocaleDateString("en-IN")}</td>
-                        <td className="px-4 py-3 font-black text-slate-900 dark:text-white font-variant-numeric tabular-nums">{h.score}/{h.totalMarks}</td>
+                        <td className="px-4 py-3 font-black text-slate-900 dark:text-white font-variant-numeric tabular-nums">{hasScore(h) ? `${h.score}/${h.totalMarks}` : "—"}</td>
                         <td className="px-4 py-3">
-                          <span className={`px-2 py-0.5 rounded-full font-bold ${h.accuracy >= 75 ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : h.accuracy >= 50 ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400"}`}>
+                          {!hasScore(h) ? <PendingRelease /> : (<span className={`px-2 py-0.5 rounded-full font-bold ${h.accuracy >= 75 ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : h.accuracy >= 50 ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400"}`}>
                             {h.accuracy}%
-                          </span>
+                          </span>)}
                         </td>
                         <td className="px-4 py-3">
                           <Link href={`/mock-tests/${h.testId}/result`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition">
@@ -661,7 +668,7 @@ export default function StudentDashboard() {
             <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-2">From your courses</h3>
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {courseNotes.map((note) => (<li key={note.id}>
-                <a href={note.fileUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-red-300 dark:hover:border-red-500/40 transition">
+                <a href={note.fileUrl} onClick={handleMaterialOpened} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-red-300 dark:hover:border-red-500/40 transition">
                   <FileText size={16} className="shrink-0 text-red-600 dark:text-red-400"/>
                   <span className="min-w-0 text-sm font-semibold text-slate-900 dark:text-white break-words"><BrandText text={note.title} /><span className="block text-xs font-normal text-slate-600 dark:text-slate-400">{note.subject}</span></span>
                 </a>

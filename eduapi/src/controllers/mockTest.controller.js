@@ -1,13 +1,16 @@
 import { db } from '../data/dbStore.js';
 import { canManageMaterial, canUseMaterial, courseForMaterial } from '../data/courseAccess.js';
-import { DEFAULT_MAX_WARNINGS, HIGHEST_MAX_WARNINGS, deadlineFor, isPastDeadline, isValidMaxWarnings, marksFor, secondsLeft, startBlockedReason, mergeViolationLog, warningsUsedUp } from '../data/examRules.js';
+import { DEFAULT_MAX_WARNINGS, HIGHEST_MAX_WARNINGS, deadlineFor, isPastDeadline, isValidMaxWarnings, markingOf, marksFor, secondsLeft, startBlockedReason, mergeViolationLog, warningsUsedUp } from '../data/examRules.js';
 import { gradeAttempt } from '../data/examGrading.js';
 import { editTest, questionsLocked } from '../data/testEdit.js';
+import { cleanTitle } from '../data/testTitle.js';
+import { announceResults } from '../data/resultAlerts.js';
 import { recordAuditLog } from '../middleware/auth.middleware.js';
 
 const isStaffUser = (user) => user?.role === 'teacher' || user?.role === 'admin';
 
 const NOT_BOUGHT = 'This test is for students of its course. Buy the course to take it.';
+const REMOVED_FOR_WARNINGS = 'Your last attempt was submitted because you reached the warning limit. You cannot take this test again.';
 const NOT_YOURS = 'This test belongs to another teacher.';
 
 /** Sends a teacher away from another teacher's test. Returns whether it answered. */
@@ -23,30 +26,35 @@ const stripAnswerKey = ({ correctAnswer, correct, blankAnswer, explanation, expl
 // Older questions carry no marks of their own, so students are told what the grading will use
 const withMarks = (test) => ({
   ...test,
+  marking: markingOf(test),
   questions: (test.questions || []).map((q) => {
     const { marks, negativeMarks } = marksFor(test, q);
     return { ...q, marks: Number(marks.toFixed(2)), negativeMarks: Number(negativeMarks.toFixed(2)) };
   }),
 });
 
-const withoutAnswerKeys = (test) => ({
-  ...test,
-  questions: withMarks(test).questions.map(stripAnswerKey),
-});
+const withoutAnswerKeys = (test) => {
+  const marked = withMarks(test);
+  return { ...marked, questions: marked.questions.map(stripAnswerKey) };
+};
 
 // Shown to students who have not started: the paper itself stays on the server
 const withoutQuestions = (test) => ({
   ...test,
+  marking: markingOf(test),
   totalQuestions: test.totalQuestions || test.questions?.length || 0,
   questions: [],
 });
 
 const studentKey = (user) => user.email || user.id;
 
-const countOwnAttempts = (testId, user) => {
+const ownAttempts = (testId, user) => {
   const ids = [user.id, user.email].filter(Boolean).map((v) => String(v).toLowerCase());
-  return db.getAttemptsByTest(testId).filter((a) => ids.includes(String(a.studentId).toLowerCase())).length;
+  return db.getAttemptsByTest(testId).filter((a) => ids.includes(String(a.studentId).toLowerCase()));
 };
+
+// Applies whatever the attempt limit is. An admin allows a retake by deleting that attempt.
+const wasRemovedForWarnings = (attempts) => attempts.some((a) => a.terminated === true);
 
 const withServerClock = (session) =>
   session.deadlineAt ? { ...session, remainingSeconds: secondsLeft(session) } : session;
@@ -123,7 +131,7 @@ export const getMockTests = (req, res) => {
 
     // Staff get the tests they manage; students and visitors the free ones and those of their courses
     list = isStaffUser(req.authUser)
-      ? list.filter((t) => canManageMaterial(req.authUser, t))
+      ? list.filter((t) => canManageMaterial(req.authUser, t)).map((t) => ({ ...t, marking: markingOf(t) }))
       : list.filter((t) => canUseMaterial(req.authUser, t)).map(withoutQuestions);
 
     return res.json({ success: true, count: list.length, data: list });
@@ -150,17 +158,18 @@ export const getMockTestById = (req, res) => {
       }
       return res.json({ success: true, data: { ...withoutQuestions(test), attemptsUsed: 0 } });
     }
-    const attemptsUsed = countOwnAttempts(test.id, req.authUser);
+    const attempts = ownAttempts(test.id, req.authUser);
+    const history = { attemptsUsed: attempts.length, removedForWarnings: !isStaff && wasRemovedForWarnings(attempts) };
 
     // Answer keys go only to staff, or to a student reviewing their own
     // submitted attempt after the results have been released.
     const canReview = isStaff || (test.resultsReleased === true && ownAttempt);
     if (mode === 'take' || !canReview) {
-      return res.json({ success: true, data: { ...withoutAnswerKeys(test), attemptsUsed } });
+      return res.json({ success: true, data: { ...withoutAnswerKeys(test), ...history } });
     }
 
     const staffInfo = isStaff ? { questionsLocked: questionsLocked(test) } : {};
-    return res.json({ success: true, data: { ...withMarks(test), attemptsUsed, ...staffInfo } });
+    return res.json({ success: true, data: { ...withMarks(test), ...history, ...staffInfo } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -202,9 +211,13 @@ export const startExam = (req, res) => {
 
     // An open attempt can always be reopened; its own deadline still applies
     if (!session?.deadlineAt) {
-      const blocked = isStaffUser(req.authUser)
-        ? null
-        : !canUseMaterial(req.authUser, test) ? NOT_BOUGHT : startBlockedReason(test, countOwnAttempts(test.id, req.authUser));
+      let blocked = null;
+      if (!isStaffUser(req.authUser)) {
+        const attempts = ownAttempts(test.id, req.authUser);
+        if (!canUseMaterial(req.authUser, test)) blocked = NOT_BOUGHT;
+        else if (wasRemovedForWarnings(attempts)) blocked = REMOVED_FOR_WARNINGS;
+        else blocked = startBlockedReason(test, attempts.length);
+      }
       if (blocked) return res.status(403).json({ success: false, message: blocked });
 
       const now = Date.now();
@@ -386,7 +399,8 @@ export const getMockTestResult = (req, res) => {
 export const createMockTest = (req, res) => {
   try {
     const payload = req.body;
-    if (!payload.title || !payload.questions || !payload.questions.length) {
+    const title = cleanTitle(payload.title);
+    if (!title || !payload.questions || !payload.questions.length) {
       return res.status(400).json({ success: false, message: "Test title and questions are required" });
     }
 
@@ -401,7 +415,7 @@ export const createMockTest = (req, res) => {
     // A reused id would hide one test behind the other
     const testId = payload.id && !db.getMockTestById(payload.id) ? payload.id : `test_${Date.now()}`;
     const testCode = payload.testCode || `GPA-TEST-${String((db.getMockTests()?.length || 0) + 1).padStart(3, '0')}`;
-    const wantedSlug = String(payload.slug || payload.title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const wantedSlug = String(payload.slug || title).toLowerCase().replace(/[^a-z0-9]+/g, '-');
     let slug = wantedSlug;
     for (let n = 2; db.getMockTestById(slug); n++) slug = `${wantedSlug}-${n}`;
     const holdResults = payload.holdResults !== undefined ? Boolean(payload.holdResults) : true;
@@ -414,7 +428,7 @@ export const createMockTest = (req, res) => {
       id: testId,
       testCode,
       slug,
-      title: payload.title,
+      title,
       stream: payload.stream || payload.subject || "General",
       subject: payload.subject || "General",
       duration: parseInt(payload.duration) || 120,
@@ -530,6 +544,8 @@ export const toggleResultsRelease = (req, res) => {
       ? released
       : (test.resultsReleased === undefined ? true : !test.resultsReleased);
 
+    // Read before the update, which changes the same test object
+    const wasReleased = test.resultsReleased === true;
     const updated = db.updateMockTest(test.id, {
       resultsReleased: newReleasedStatus,
       holdResults: !newReleasedStatus,
@@ -545,19 +561,7 @@ export const toggleResultsRelease = (req, res) => {
       details: `${test.title} results ${newReleasedStatus ? 'released' : 'held'} by ${req.authUser?.email || 'staff'}`,
     });
 
-    if (newReleasedStatus) {
-      db.createNotification({
-        title: `Exam Results Released: ${test.title}`,
-        message: `Your evaluated scorecard, section-wise marks, and official solution keys for "${test.title}" are now live.`,
-        category: "exams",
-        targetAudience: "students",
-        courseId: test.courseId,
-        senderRole: req.authUser?.role || "admin",
-        senderName: req.authUser?.name || "GPA Examination Cell",
-        priority: "high",
-        actionUrl: `/mock-tests/${test.id}/result`,
-      });
-    }
+    if (newReleasedStatus && !wasReleased) announceResults(updated, req.authUser);
 
     return res.json({
       success: true,

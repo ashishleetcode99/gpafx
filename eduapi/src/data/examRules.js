@@ -52,6 +52,17 @@ export function marksFor(test, question) {
   return { marks, negativeMarks };
 }
 
+/** Each different marking in the paper, as shown to students. Most papers have just one. */
+export function markingOf(test) {
+  const found = new Map();
+  for (const question of test.questions || []) {
+    const { marks, negativeMarks } = marksFor(test, question);
+    const shown = { marks: Number(marks.toFixed(2)), negativeMarks: Number(negativeMarks.toFixed(2)) };
+    found.set(`${shown.marks}/${shown.negativeMarks}`, shown);
+  }
+  return [...found.values()];
+}
+
 // A proctored test is submitted when a student reaches this many warnings, unless the teacher chose another number
 export const DEFAULT_MAX_WARNINGS = 3;
 export const HIGHEST_MAX_WARNINGS = 20;

@@ -19,6 +19,7 @@ import careersRoutes from './src/routes/careers.routes.js';
 import testimonialRoutes from './src/routes/testimonial.routes.js';
 import notificationRoutes from './src/routes/notification.routes.js';
 import { startExpiredAttemptSweep } from './src/data/examGrading.js';
+import { db } from './src/data/dbStore.js';
 
 dotenv.config();
 
@@ -75,6 +76,10 @@ app.get('/api/health', (req, res) => {
     uptime: process.uptime()
   });
 });
+
+// The host stops the server when nobody uses it. Until the saved data is loaded after a start,
+// teachers and courses look missing, so requests wait for it. `ready` resolves even when MongoDB is down.
+app.use('/api', (req, res, next) => { db.ready.then(() => next(), next); });
 
 // API Routes
 app.use('/api/auth', authRoutes);

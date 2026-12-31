@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { getPublishedTests } from "@/utils/content-store";
 import { fetchMockTests } from "@/api/apiClient";
+import { markingLabel } from "@/utils/marking";
 import { ShieldCheck, ArrowRight, Play, Clock, Search, Sparkles, Filter, Award, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
@@ -72,7 +73,7 @@ export default function MockTestsPage() {
             Full-Length CBT Mock Tests
           </h1>
           <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base font-medium">
-            Simulate actual competitive examination halls with active countdown timers, sectional navigation, live webcam focus analysis, negative marking (+1.0 / -0.25), and instant solution keys.
+            Simulate actual competitive examination halls with active countdown timers, sectional navigation, live webcam focus analysis, negative marking as shown on each test, and instant solution keys.
           </p>
         </div>
 
@@ -150,6 +151,12 @@ export default function MockTestsPage() {
                         {test.totalMarks} Marks
                       </p>
                     </div>
+                    {markingLabel(test) && (
+                      <div className="col-span-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span className="text-slate-500 dark:text-slate-400 font-medium block">Marking (correct / wrong)</span>
+                        <p className="font-extrabold text-slate-900 dark:text-white mt-0.5 text-sm">{markingLabel(test)}</p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Highlights tag */}

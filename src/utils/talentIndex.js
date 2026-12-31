@@ -11,8 +11,11 @@ export const TALENT_TIERS = [
 export function getTalentTier(score) {
     return TALENT_TIERS.find((t) => score >= t.min && score <= t.max) ?? TALENT_TIERS[0];
 }
+/** Held results come from the server without marks, so they cannot be shown or averaged yet. */
+export const hasScore = (attempt) => Number.isFinite(attempt.accuracy);
 export function computeTalentIndex({ history, courseProgress = [], resourcesOpened, streak, profileExtra }) {
-    const avgAccuracy = history.length ? history.reduce((s, h) => s + h.accuracy, 0) / history.length : 0;
+    const scored = history.filter(hasScore);
+    const avgAccuracy = scored.length ? scored.reduce((s, h) => s + h.accuracy, 0) / scored.length : 0;
     const testsScore = Math.round((avgAccuracy / 100) * 25) + Math.min(15, history.length * 3);
     const avgCourseProgress = courseProgress.length
         ? courseProgress.reduce((s, v) => s + v, 0) / courseProgress.length
